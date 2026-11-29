@@ -464,7 +464,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useToastStore } from '../stores/toast.store';
 import type {
   Application,
@@ -700,6 +700,18 @@ async function confirmDelete(id: string) {
 function toggleMenuOptions(id: string) {
   activeMenuId.value = activeMenuId.value === id ? null : id;
 }
+function handleOutsideClick(event: PointerEvent) {
+  if (!(event.target instanceof Element)) return;
+
+  if (!event.target.closest('.app-card-actions')) {
+    activeMenuId.value = null;
+  }
+}
+function handleEscapeKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    activeMenuId.value = null;
+  }
+}
 function editApplication(app: Application) {
   activeMenuId.value = null;
   openModal(app);
@@ -711,6 +723,8 @@ async function deleteApplication(id: string) {
 
 // Lifecycle
 onMounted(async () => {
+  document.addEventListener('pointerdown', handleOutsideClick);
+  document.addEventListener('keydown', handleEscapeKey);
   // Abrir postulación si llegamos desde una notificación.
   await store.fetchAll()
   await handleApplicationQuery();
@@ -752,6 +766,10 @@ watch(modalOpen,(isOpen)=>{
     void clearApplicationQuery()
   }
 })
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', handleOutsideClick);
+  document.removeEventListener('keydown', handleEscapeKey);
+});
 </script>
 
 <style scoped>
