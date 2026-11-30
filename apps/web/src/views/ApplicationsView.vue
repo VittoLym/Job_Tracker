@@ -81,78 +81,28 @@
 
     <!-- Desktop Table View -->
     <div class="table-wrap desktop-only">
-      <div
-        v-if="store.loading"
-        class="empty"
-      >
+      <div v-if="store.loading" class="empty">
         Loading...
       </div>
-      <div
-        v-else-if="emptyState"
-        class="empty-state"
-      >
-        <div v-if="emptyState === 'no-applications'">
-          <span class="material-symbols-outlined empty-state-icon">
-            work_outline
-          </span>
 
-          <h3>No applications yet</h3>
-          <p>Start tracking your job search by adding your first application.</p>
+      <div v-else-if="store.error" class="empty-state">
+        <h3>Something went wrong</h3>
+        <p>{{ store.error }}</p>
 
-          <button
-            class="btn-primary"
-            @click="openModal()"
-          >
-            <span class="material-symbols-outlined">add</span>
-            Add your first application
-          </button>
-        </div>
-        <div v-else-if="emptyState === 'no-search-results'">
-          <span class="material-symbols-outlined empty-state-icon">
-            search_off
-          </span>
-
-          <h3>No matching applications</h3>
-          <p>We couldn't find any applications matching "{{ search }}".</p>
-
-          <button
-            class="btn-secondary"
-            @click="clearSearch"
-          >
-            Clear search
-          </button>
-        </div>
-        <div v-else-if="emptyState === 'no-filter-results'">
-          <span class="material-symbols-outlined empty-state-icon">
-            filter_list_off
-          </span>
-
-          <h3>No applications in this status</h3>
-          <p>There are currently no applications with this status.</p>
-
-          <button
-            class="btn-secondary"
-            @click="store.statusFilter = null"
-          >
-            Show all applications
-          </button>
-        </div>
-        <div v-else>
-          <span class="material-symbols-outlined empty-state-icon">
-            filter_alt_off
-          </span>
-
-          <h3>No matching applications</h3>
-          <p>Try changing your search or removing the selected status filter.</p>
-
-          <button
-            class="btn-secondary"
-            @click="clearFilters"
-          >
-            Clear filters
-          </button>
-        </div>
+        <button type="button" @click="store.fetchAll()">
+          Try again
+        </button>
       </div>
+
+      <ApplicationEmptyState
+        v-else-if="emptyState"
+        :state="emptyState"
+        :search="search"
+        @create="openModal()"
+        @clear-search="clearSearch"
+        @clear-status="store.statusFilter = null"
+        @clear-filters="clearFilters"
+      />
       <table
         v-else
         class="table"
@@ -288,9 +238,8 @@
       <!-- Cards -->
       <div class="cards-container">
         <div v-if="viewState === 'loading'" class="empty">
-          Loading...
+  Loading...
         </div>
-
         <div v-else-if="viewState === 'error'" class="empty-state">
           <h3>Something went wrong</h3>
           <p>{{ store.error }}</p>
@@ -299,72 +248,15 @@
             Try again
           </button>
         </div>
-        <div
+        <ApplicationEmptyState
           v-else-if="emptyState"
-          class="empty-state"
-        >
-          <div v-if="emptyState === 'no-applications'">
-            <span class="material-symbols-outlined empty-state-icon">
-              work_outline
-            </span>
-
-            <h3>No applications yet</h3>
-            <p>Start tracking your job search by adding your first application.</p>
-
-            <button
-              class="btn-primary"
-              @click="openModal()"
-            >
-              <span class="material-symbols-outlined">add</span>
-              Add your first application
-            </button>
-          </div>
-          <div v-else-if="emptyState === 'no-search-results'">
-            <span class="material-symbols-outlined empty-state-icon">
-              search_off
-            </span>
-
-            <h3>No matching applications</h3>
-            <p>We couldn't find any applications matching "{{ search }}".</p>
-
-            <button
-              class="btn-secondary"
-              @click="clearSearch"
-            >
-              Clear search
-            </button>
-          </div>
-          <div v-else-if="emptyState === 'no-filter-results'">
-            <span class="material-symbols-outlined empty-state-icon">
-              filter_list_off
-            </span>
-
-            <h3>No applications in this status</h3>
-            <p>There are currently no applications with this status.</p>
-
-            <button
-              class="btn-secondary"
-              @click="store.statusFilter = null"
-            >
-              Show all applications
-            </button>
-          </div>
-          <div v-else>
-            <span class="material-symbols-outlined empty-state-icon">
-              filter_alt_off
-            </span>
-
-            <h3>No matching applications</h3>
-            <p>Try changing your search or removing the selected status filter.</p>
-
-            <button
-              class="btn-secondary"
-              @click="clearFilters"
-            >
-              Clear filters
-            </button>
-          </div>
-        </div>
+          :state="emptyState"
+          :search="search"
+          @create="openModal()"
+          @clear-search="clearSearch"
+          @clear-status="store.statusFilter = null"
+          @clear-filters="clearFilters"
+        />
         <div
           v-for="app in filtered"
           v-else
@@ -466,6 +358,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useToastStore } from '../stores/toast.store';
+import ApplicationEmptyState from '../components/ApplicationEmptyState.vue';
 import type {
   Application,
   ApplicationStatus,
@@ -999,52 +892,6 @@ onUnmounted(() => {
   color: var(--text-secondary);
   margin-top: 4px;
   margin-bottom: 24px;
-}
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 280px;
-  padding: 32px 20px;
-  text-align: center;
-}
-.empty-state div {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-.empty-state-icon {
-  font-size: 42px;
-  color: var(--text-muted);
-}
-
-.empty-state h3 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.empty-state p {
-  max-width: 360px;
-  margin: 0 0 8px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.btn-secondary {
-  padding: 10px 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s ease;
 }
 
 .btn-secondary:hover {
