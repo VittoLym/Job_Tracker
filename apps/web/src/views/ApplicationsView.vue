@@ -81,15 +81,15 @@
 
     <!-- Desktop Table View -->
     <div class="table-wrap desktop-only">
-      <div v-if="store.loading" class="empty">
+      <div v-if="viewState === 'loading'" class="empty">
         Loading...
       </div>
 
-      <div v-else-if="store.error" class="empty-state">
+      <div v-else-if="viewState === 'error'" class="empty-state">
         <h3>Something went wrong</h3>
         <p>{{ store.error }}</p>
 
-        <button type="button" @click="store.fetchAll()">
+        <button type="button" @click="retryFetch">
           Try again
         </button>
       </div>
@@ -369,12 +369,6 @@ import ApplicationModal from '../components/ApplicationModal.vue';
 import { statusConfig } from '../constants/application-status';
 import { useRoute, useRouter } from 'vue-router';
 
-const modalOpen = ref(false);
-const editingApp = ref<Application | null>(null);
-const activeMenuId = ref<string | null>(null);
-const route = useRoute();
-const router = useRouter();
-
 const toast = useToastStore();
 function openModal(app?: Application) {
   editingApp.value = app ?? null;
@@ -383,19 +377,18 @@ function openModal(app?: Application) {
 
 const emit = defineEmits<{
   (e: 'newApplication'): void;
-  (e: 'viewApplication', id: string): void;
-  (e: 'notifications'): void;
-  (e: 'toggleMenu'): void;
-  (e: 'navigate', tab: string): void;
 }>();
 
 // Store
-// const store = useApplicationsStore();
 const store = useApplicationsStore();
 
 // State
-const isDark = ref(false);
 const search = ref('');
+const modalOpen = ref(false);
+const editingApp = ref<Application | null>(null);
+const activeMenuId = ref<string | null>(null);
+const route = useRoute();
+const router = useRouter();
 
 // Computed
 const filtered = computed(() => {
@@ -454,15 +447,34 @@ const emptyState = computed<EmptyState | null>(() => {
 function clearSearch() {
   search.value = '';
 }
+async function retryFetch() {
+  await store.fetchAll();
 
+  if (!store.error) {
+    await handleApplicationQuery();
+  }
+}
 function clearFilters() {
   search.value = '';
   store.statusFilter = null;
 }
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('en-US', { 
-    month: 'short', 
-    day: 'numeric' 
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(date);
+
+  const parsedDate = dateOnly
+    ? (() => {
+        const [year, month, day] = date.split('-').map(Number);
+        return new Date(year, month - 1, day);
+      })()
+    : new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '—';
+  }
+
+  return parsedDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
   });
 }
 async function handleSave(
@@ -554,6 +566,9 @@ function getFooterIcon(app: Application) {
   if (app.status === 'ASSESSMENT') return 'assignment';
   if (app.status === 'INTERVIEW') return 'schedule';
   if (app.status === 'APPLIED') return 'hourglass_empty';
+  if (app.status === 'REJECTED') return 'cancel';
+  if (app.status === 'GHOSTED') return 'visibility_off';
+
   return 'event';
 }
 function getFooterText(app: Application) {
@@ -561,12 +576,18 @@ function getFooterText(app: Application) {
   if (app.status === 'ASSESSMENT') return 'Assessment Pending';
   if (app.status === 'INTERVIEW') return 'Interview Scheduled';
   if (app.status === 'APPLIED') return 'Awaiting Review';
+  if (app.status === 'REJECTED') return 'Application Rejected';
+  if (app.status === 'GHOSTED') return 'No Response';
+
   return '';
 }
 function getFooterStatusClass(app: Application) {
   if (app.status === 'OFFER') return 'footer-success';
   if (app.status === 'ASSESSMENT') return 'footer-warning';
   if (app.status === 'INTERVIEW') return 'footer-info';
+  if (app.status === 'REJECTED') return 'footer-danger';
+  if (app.status === 'GHOSTED') return 'footer-muted';
+
   return '';
 }
 async function confirmDelete(id: string) {
@@ -619,28 +640,10 @@ onMounted(async () => {
   document.addEventListener('pointerdown', handleOutsideClick);
   document.addEventListener('keydown', handleEscapeKey);
   // Abrir postulación si llegamos desde una notificación.
-  await store.fetchAll()
-  await handleApplicationQuery();
-
-  // Theme
-  const saved = localStorage.getItem('theme');
-  const prefersDark = window.matchMedia(
-    '(prefers-color-scheme: dark)',
-  ).matches;
-
-  isDark.value = saved ? saved === 'dark' : prefersDark;
-
-  const mediaQuery = window.matchMedia(
-    '(prefers-color-scheme: dark)',
-  );
-
-  const handler = (e: MediaQueryListEvent) => {
-    if (!localStorage.getItem('theme')) {
-      isDark.value = e.matches;
-    }
-  };
-
-  mediaQuery.addEventListener('change', handler);
+  await store.fetchAll();
+  if (!store.error) {
+    await handleApplicationQuery();
+  }
 
   // Abrir modal de creación.
   if (route.query.new === 'true' || route.query.new === '1') {
@@ -803,7 +806,13 @@ onUnmounted(() => {
     transform: scale(0.94);
   }
 }
+.footer-danger {
+  color: #dc5252;
+}
 
+.footer-muted {
+  color: var(--text-muted);
+}
 /* ===== Utility ===== */
 .md-hidden {
   display: none;
@@ -1327,6 +1336,7 @@ td {
   display: flex;
   align-items: center;
   transition: all 0.1s;
+  margin: 10px;
 }
 
 .icon-btn:hover {
