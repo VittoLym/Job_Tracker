@@ -28,10 +28,12 @@
           <div class="modal-body">
             <div class="form-grid">
               <div class="field full">
-                <label>Company Name *</label>
+                <label for="company">Company Name *</label>
                 <input
+                  id="company"
                   v-model="form.company"
                   placeholder="e.g. Google, Stripe"
+                  required
                 >
               </div>
               <div class="field full">
@@ -201,11 +203,11 @@ function submit() {
     {
       company: form.value.company.trim(),
       role: form.value.role.trim(),
-      url: form.value.url || undefined,
+      url: form.value.url.trim() || undefined,
+      notes: form.value.notes.trim() || undefined,
       status: form.value.status,
       workMode: form.value.workMode || undefined,
       salary: form.value.salary || undefined,
-      notes: form.value.notes || undefined,
     },
     props.application?.id ?? null,
   );

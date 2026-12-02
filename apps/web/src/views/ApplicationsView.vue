@@ -393,21 +393,20 @@ const router = useRouter();
 // Computed
 const filtered = computed(() => {
   let list = store.applications || [];
-  
-  // Apply status filter
+
   if (store.statusFilter) {
     list = list.filter(a => a.status === store.statusFilter);
   }
-  
-  // Apply search
-  if (search.value.trim()) {
-    const q = search.value.trim().toLowerCase();
+
+  const q = search.value.trim().toLowerCase();
+
+  if (q) {
     list = list.filter(a =>
       a.company.toLowerCase().includes(q) ||
       a.role.toLowerCase().includes(q)
     );
   }
-  
+
   return list;
 });
 type EmptyState =

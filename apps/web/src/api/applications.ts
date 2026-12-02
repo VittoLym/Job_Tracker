@@ -1,10 +1,16 @@
 import { api } from './client';
-import type { Application, CreateApplicationDto, UpdateApplicationDto, ApplicationStatus } from '../types';
+import type {
+  Application,
+  CreateApplicationDto,
+  UpdateApplicationDto,
+  ApplicationStatus,
+} from '../types';
 
 export const applicationsApi = {
   getAll(status?: ApplicationStatus): Promise<Application[]> {
-    return api.get('/applications', { params: status ? { status } : {} })
-      .then(r => r.data);
+    return api.get('/applications', {
+      params: status ? { status } : undefined,
+    }).then(r => r.data);
   },
 
   getOne(id: string): Promise<Application> {
