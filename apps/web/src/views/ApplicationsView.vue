@@ -244,7 +244,7 @@
           <h3>Something went wrong</h3>
           <p>{{ store.error }}</p>
 
-          <button type="button" @click="store.fetchAll()">
+          <button type="button" @click="retryFetch()">
             Try again
           </button>
         </div>
@@ -401,7 +401,7 @@ const filtered = computed(() => {
   
   // Apply search
   if (search.value.trim()) {
-    const q = search.value.toLowerCase();
+    const q = search.value.trim().toLowerCase();
     list = list.filter(a =>
       a.company.toLowerCase().includes(q) ||
       a.role.toLowerCase().includes(q)
@@ -416,7 +416,7 @@ type EmptyState =
   | 'no-filter-results'
   | 'no-matches';
 
-  const viewState = computed(() => {
+const viewState = computed(() => {
   if (store.loading) return 'loading';
   if (store.error) return 'error';
   if (emptyState.value) return 'empty';
@@ -657,11 +657,11 @@ watch(
     void handleApplicationQuery();
   },
 );
-watch(modalOpen,(isOpen)=>{
-  if(!isOpen){
-    void clearApplicationQuery()
+watch(modalOpen, (isOpen) => {
+  if (!isOpen) {
+    void clearApplicationQuery();
   }
-})
+});
 onUnmounted(() => {
   document.removeEventListener('pointerdown', handleOutsideClick);
   document.removeEventListener('keydown', handleEscapeKey);
@@ -721,10 +721,6 @@ onUnmounted(() => {
   font-size: 20px;
 }
 
-.material-symbols-outlined.filled {
-  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-}
-
 .applications-page {
   display: flex;
   flex-direction: column;
@@ -756,21 +752,6 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     gap: 11px;
-  }
-
-  .mobile-brand-icon {
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 11px;
-    background: var(--primary-container);
-    color: white;
-  }
-
-  .mobile-brand-icon .material-symbols-outlined {
-    font-size: 22px;
   }
 
   .mobile-brand-text h1 {
@@ -903,126 +884,10 @@ onUnmounted(() => {
   margin-bottom: 24px;
 }
 
-.btn-secondary:hover {
-  background: var(--bg-secondary);
-}
-/* ===== Theme Toggle ===== */
-.theme-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.1s ease;
-}
-
-.theme-toggle:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  transform: scale(1.05);
-}
-
-/* ===== Mobile Header ===== */
-.mobile-header {
-  display: none;
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  height: 64px;
-  padding: 0 16px;
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border-color);
-}
-
 @media (max-width: 768px) {
-  .mobile-header {
-    display: flex;
-  }
   .page-header {
     display: none;
   }
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.menu-btn {
-  background: none;
-  border: none;
-  color: var(--primary-color);
-  cursor: pointer;
-  padding: 4px;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--primary-color);
-  letter-spacing: -0.025em;
-  margin: 0;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.add-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--primary-container);
-  color: var(--on-primary);
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.2s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.add-btn:active {
-  transform: scale(0.95);
-}
-
-.notif-btn {
-  background: none;
-  border: none;
-  color: var(--primary-color);
-  cursor: pointer;
-  position: relative;
-  padding: 4px;
-}
-
-.notif-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--error);
-}
-
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid var(--border-color);
 }
 
 /* ===== Filters Bar ===== */
@@ -1173,8 +1038,7 @@ td {
 }
 
 .table-row {
-  transition: all 0.1s;
-  cursor: default;
+  cursor: pointer;
 }
 
 .table-row:hover {
@@ -1288,44 +1152,6 @@ td {
   transform: translateY(-1px);
 }
 
-.btn-confirm {
-  background: #3525cd;
-  color: #fff;
-  border: none;
-  padding: 9px 18px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.1s;
-}
-
-.btn-confirm:hover {
-  background: #4f46e5;
-  box-shadow: 0 4px 16px rgba(53, 37, 205, 0.35);
-}
-
-.btn-confirm:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn-ghost {
-  background: none;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-.btn-ghost:hover {
-  background: var(--border-light);
-}
-
 .icon-btn {
   background: none;
   border: none;
@@ -1396,7 +1222,6 @@ td {
 /* Filters Mobile */
 .filters-wrapper {
   padding: 0 16px 16px;
-  overflow-x: auto;
   background: var(--bg-page);
 }
 
@@ -1595,58 +1420,6 @@ td {
   color: var(--info);
 }
 
-/* ===== Bottom Navigation (Mobile) ===== */
-.bottom-nav {
-  display: none;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 64px;
-  background: var(--bg-card);
-  border-top: 1px solid var(--border-color);
-  z-index: 50;
-  justify-content: space-around;
-  align-items: center;
-  padding: 0 8px;
-}
-
-@media (max-width: 768px) {
-  .bottom-nav {
-    display: flex;
-  }
-}
-
-.nav-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  color: var(--text-secondary);
-  text-decoration: none;
-  transition: all 0.2s;
-  gap: 2px;
-  min-width: 64px;
-  cursor: pointer;
-  border-radius: 8px;
-}
-
-.nav-item .material-symbols-outlined {
-  font-size: 24px;
-}
-
-.nav-item-active {
-  color: var(--primary-color);
-  background: rgba(30, 0, 169, 0.05);
-}
-
-.nav-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-align: center;
-}
-
 /* ===== Empty State ===== */
 .empty {
   text-align: center;
@@ -1654,124 +1427,6 @@ td {
   font-size: 14px;
   padding: 60px 0;
 }
-
-/* ===== Modal ===== */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--modal-overlay);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 16px;
-}
-
-.modal {
-  background: var(--bg-card);
-  border-radius: 16px;
-  width: 100%;
-  max-width: 520px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 24px 64px var(--shadow-color);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--border-light);
-  background: var(--bg-secondary);
-}
-
-.modal-header h3 {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.modal-body {
-  padding: 24px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field.full {
-  grid-column: 1 / -1;
-}
-
-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-input,
-select,
-textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  font-size: 13px;
-  outline: none;
-  transition: all 0.1s;
-  font-family: inherit;
-  background: var(--bg-input);
-  color: var(--text-primary);
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: #3525cd;
-  box-shadow: 0 0 0 3px rgba(53, 37, 205, 0.1);
-  background: var(--bg-card);
-}
-
-textarea {
-  resize: vertical;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--border-light);
-}
-
-/* ===== Transitions ===== */
-.modal-enter-active,
-.modal-leave-active {
-  transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal,
-.modal-leave-to .modal {
-  transform: scale(0.95) translateY(8px);
-}
-
 /* ===== Scrollbar ===== */
 .table-wrap::-webkit-scrollbar {
   width: 6px;
