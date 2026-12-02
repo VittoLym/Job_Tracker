@@ -461,12 +461,14 @@ function clearFilters() {
 function formatDate(date: string) {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(date);
 
-  const parsedDate = dateOnly
-    ? (() => {
-        const [year, month, day] = date.split('-').map(Number);
-        return new Date(year, month - 1, day);
-      })()
-    : new Date(date);
+  let parsedDate: Date;
+
+  if (dateOnly) {
+    const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+    parsedDate = new Date(year, month - 1, day);
+  } else {
+    parsedDate = new Date(date);
+  }
 
   if (Number.isNaN(parsedDate.getTime())) {
     return '—';
