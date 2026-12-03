@@ -159,7 +159,9 @@
         </button>
       </div>
     </div>
-
+    <ApplicationsTrendChart
+      :applications="applications"
+    />
     <!-- Recent Applications - Desktop Table -->
     <section class="card desktop-only">
       <div class="card-header border-bottom">
@@ -295,6 +297,7 @@
     <ApplicationModal
       v-model="modalOpen"
       @save="handleSave"
+      :is-submitting="isSaving"
     />
   </div>
 </template>
@@ -306,6 +309,7 @@ import ApplicationModal from '../components/ApplicationModal.vue';
 import { statusConfig } from '../constants/application-status';
 import type { Application, ApplicationPayload } from '../types';
 import { useToastStore } from '@/stores/toast.store.ts';
+import ApplicationsTrendChart from '../components/ApplicationsTrendChart.vue';
 // Props & Emits
 const store = useApplicationsStore();
 const toast = useToastStore()
@@ -317,13 +321,13 @@ const emit = defineEmits<{
   (e: 'newApplication'): void;
   (e: 'viewApplications'): void;
 }>();
-function openModal(app?: Application) {
+function openModal() {
   modalOpen.value = true;
-  console.log(app)
 }
 // State
 const isDark = ref(false);
 const userName = ref(props.userName || 'Alex');
+const isSaving = ref(false);
 // --------------------------------------------------
 // STORE DATA
 // --------------------------------------------------
@@ -410,18 +414,33 @@ function timeAgo(date: string) {
 }
 
 async function handleSave(payload: ApplicationPayload) {
-  await store.create(payload);
-  await store.fetchAll(); // solo si las stats vienen de la API y no se recalculan solas
-  modalOpen.value = false;
-  toast.showToast({
+  if (isSaving.value) return;
+
+  isSaving.value = true;
+
+  try {
+    await store.create(payload);
+
+    modalOpen.value = false;
+
+    toast.showToast({
       type: 'success',
-      title: modalOpen
-        ? 'Postulación actualizada'
-        : 'Postulación creada',
-      message: modalOpen
-        ? 'Los cambios se guardaron correctamente.'
-        : 'La postulación se creó correctamente.',
+      title: 'Postulación creada',
+      message: 'La postulación se creó correctamente.',
     });
+
+    emit('newApplication');
+  } catch (error) {
+    console.error('Error al crear la postulación:', error);
+
+    toast.showToast({
+      type: 'error',
+      title: 'Error al crear',
+      message: 'No se pudo crear la postulación.',
+    });
+  } finally {
+    isSaving.value = false;
+  }
 }
 
 function handleNewApplication() {
@@ -667,7 +686,6 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  margin-right: 1rem;
 }
 
 .metric-card {
