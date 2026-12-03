@@ -350,6 +350,7 @@
     <ApplicationModal
       v-model="modalOpen"
       :application="editingApp"
+      :is-submitting="isSaving"
       @save="handleSave"
     />
   </div>
@@ -387,6 +388,7 @@ const search = ref('');
 const modalOpen = ref(false);
 const editingApp = ref<Application | null>(null);
 const activeMenuId = ref<string | null>(null);
+const isSaving = ref(false);
 const route = useRoute();
 const router = useRouter();
 
@@ -482,7 +484,10 @@ async function handleSave(
   payload: ApplicationPayload,
   id: string | null,
 ) {
+  if (isSaving.value) return;
+
   const isEditing = Boolean(id);
+  isSaving.value = true;
 
   try {
     if (id) {
@@ -516,6 +521,8 @@ async function handleSave(
     });
 
     console.error('Error al guardar la postulación:', error);
+  } finally {
+    isSaving.value = false;
   }
 }
 function toggleFilter(status: ApplicationStatus) {

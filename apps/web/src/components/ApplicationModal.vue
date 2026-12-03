@@ -37,10 +37,12 @@
                 >
               </div>
               <div class="field full">
-                <label>Job Title / Role *</label>
+                <label for="role">Job Title / Role *</label>
                 <input
+                  id="role"
                   v-model="form.role"
                   placeholder="e.g. Senior Backend Engineer"
+                  required
                 >
               </div>
               <div class="field">
@@ -109,9 +111,9 @@
             <button
               type="submit"
               class="btn-confirm"
-              :disabled="!canSubmit"
+              :disabled="!canSubmit || isSubmitting"
             >
-              {{ isEditing ? 'Save changes' : 'Create' }}
+              {{ isSubmitting ? 'Saving...' : isEditing ? 'Save changes' : 'Create' }}
             </button>
           </div>
         </form>
@@ -133,6 +135,7 @@ import { statusConfig } from '../constants/application-status';
 const props = defineProps<{
   modelValue: boolean;
   application?: Application | null;
+  isSubmitting: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -193,21 +196,24 @@ watch(
 );
 
 function close() {
+  if (props.isSubmitting) return;
+
   emit('update:modelValue', false);
 }
 
 function submit() {
-  if (!canSubmit.value) return;
+  if (!canSubmit.value || props.isSubmitting) return;
+
   emit(
     'save',
     {
       company: form.value.company.trim(),
       role: form.value.role.trim(),
       url: form.value.url.trim() || undefined,
-      notes: form.value.notes.trim() || undefined,
       status: form.value.status,
       workMode: form.value.workMode || undefined,
-      salary: form.value.salary || undefined,
+      salary: form.value.salary ?? undefined,
+      notes: form.value.notes.trim() || undefined,
     },
     props.application?.id ?? null,
   );

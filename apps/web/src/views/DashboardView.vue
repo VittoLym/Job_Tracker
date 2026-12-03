@@ -305,9 +305,10 @@ import { useApplicationsStore } from '../stores/applications.store';
 import ApplicationModal from '../components/ApplicationModal.vue';
 import { statusConfig } from '../constants/application-status';
 import type { Application, ApplicationPayload } from '../types';
+import { useToastStore } from '@/stores/toast.store.ts';
 // Props & Emits
 const store = useApplicationsStore();
-
+const toast = useToastStore()
 const props = defineProps<{
   userName?: string;
 }>();
@@ -412,6 +413,15 @@ async function handleSave(payload: ApplicationPayload) {
   await store.create(payload);
   await store.fetchAll(); // solo si las stats vienen de la API y no se recalculan solas
   modalOpen.value = false;
+  toast.showToast({
+      type: 'success',
+      title: modalOpen
+        ? 'Postulación actualizada'
+        : 'Postulación creada',
+      message: modalOpen
+        ? 'Los cambios se guardaron correctamente.'
+        : 'La postulación se creó correctamente.',
+    });
 }
 
 function handleNewApplication() {
