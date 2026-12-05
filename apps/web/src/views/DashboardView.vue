@@ -147,9 +147,13 @@
           >
             <div
               v-for="app in recentApplications"
-              :key="app.id"
-              class="activity-item"
+              :key="app.id + '-mobile'"
+              class="mobile-app-card"
+              role="button"
+              tabindex="0"
               @click="handleViewApplications"
+              @keydown.enter.prevent="handleViewApplications"
+              @keydown.space.prevent="handleViewApplications"
             >
               <div class="activity-dot" />
               <div class="activity-content">
@@ -615,7 +619,10 @@ onMounted(() => {
   object-fit: cover;
   border: 1px solid var(--border-color);
 }
-
+.mobile-app-card:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 4px;
+}
 .mobile-header .brand {
   font-size: 18px;
   font-weight: 700;
@@ -871,8 +878,6 @@ onMounted(() => {
 .activity-timeline {
   display: flex;
   flex-direction: column;
-  border-left: 2px solid var(--border-color);
-  margin-left: 8px;
 }
 
 .activity-item {
