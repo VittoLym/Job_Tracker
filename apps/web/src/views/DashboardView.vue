@@ -157,7 +157,7 @@
                   {{ app.company }} — {{ app.role }}
                 </p>
                 <p class="activity-date">
-                  {{ formatDate(app.appliedAt) }}
+                  {{ formatDate(app.updatedAt) }}
                 </p>
                 <span
                   class="status-pill"
@@ -273,9 +273,13 @@
       <div class="mobile-apps-list">
         <div
           v-for="app in recentApplications"
-          :key="app.id + '-mobile'"
-          class="mobile-app-card"
+          :key="app.id"
+          class="activity-item"
+          role="button"
+          tabindex="0"
           @click="handleViewApplications"
+          @keydown.enter.prevent="handleViewApplications"
+          @keydown.space.prevent="handleViewApplications"
         >
           <div class="mobile-app-header">
             <div class="company-cell">
@@ -1070,7 +1074,11 @@ onMounted(() => {
   flex-direction: column;
   gap: 12px;
 }
-
+.activity-item:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 .mobile-app-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
