@@ -47,7 +47,32 @@
         Your career portfolio is looking strong.
       </p>
     </section>
+    <!-- Loading State -->
+    <section
+      v-if="store.loading"
+      class="card empty"
+      role="status"
+    >
+      Loading applications...
+    </section>
 
+    <!-- Error State -->
+    <section
+      v-else-if="store.error"
+      class="card empty"
+      role="alert"
+    >
+      <p>{{ store.error }}</p>
+      <button
+        class="btn-outline"
+        @click="retryFetch"
+      >
+        Retry
+      </button>
+    </section>
+
+    <template v-else>
+    </template>
     <!-- Metrics Grid -->
     <section class="metrics-grid">
       <div 
@@ -324,8 +349,10 @@ const emit = defineEmits<{
 function openModal() {
   modalOpen.value = true;
 }
+async function retryFetch() {
+  await store.fetchAll();
+}
 // State
-const isDark = ref(false);
 const userName = ref(props.userName || 'Alex');
 const isSaving = ref(false);
 // --------------------------------------------------
@@ -458,21 +485,6 @@ function handleViewApplications() {
 onMounted(() => {
   // Cargar aplicaciones desde la API
   store.fetchAll();
-
-  // Theme
-
-  const saved = localStorage.getItem('theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  isDark.value = saved ? saved === 'dark' : prefersDark;
-  
-  // Media query para dark mode
-  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  const handler = (e: MediaQueryListEvent) => {
-    if (!localStorage.getItem('theme')) {
-      isDark.value = e.matches;
-    }
-  };
-  mediaQuery.addEventListener('change', handler);
 });
 
 </script>
