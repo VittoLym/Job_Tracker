@@ -59,7 +59,7 @@
           </div>
 
           <div
-            v-else-if="store.error"
+            v-else-if="store.error && !store.notifications.length"
             class="panel-state error"
           >
             <span class="material-symbols-outlined">error</span>

@@ -22,25 +22,33 @@
           <RouterLink
             to="/dashboard"
             class="nav-item"
+            aria-label="Dashboard"
           >
-            <span class="material-symbols-outlined">grid_view</span>
+            <span class="material-symbols-outlined" aria-hidden="true">
+              grid_view
+            </span>
             <span>Dashboard</span>
           </RouterLink>
 
           <RouterLink
             to="/applications"
             class="nav-item"
+            aria-label="Applications"
           >
-            <span class="material-symbols-outlined">work</span>
+            <span class="material-symbols-outlined" aria-hidden="true">
+              work
+            </span>
             <span>Applications</span>
           </RouterLink>
         </nav>
       </div>
 
       <div class="sidebar-bottom">
-        <div class="nav-item muted">
-          <span class="material-symbols-outlined">settings</span>
-          <span>Settings</span>
+        <div class="nav-item muted" aria-disabled="true">
+          <span class="material-symbols-outlined" aria-hidden="true">
+            settings
+          </span>
+          <span>Settings (próximamente)</span>
         </div>
         <button
           class="theme-toggle"
@@ -257,14 +265,6 @@ body {
   min-width: 0;
 }
 
-.logo-text {
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: -0.3px;
-  white-space: nowrap;
-}
-
 .logo-icon {
   width: 32px;
   height: 32px;
@@ -332,7 +332,6 @@ body {
   color: var(--sidebar-text);
   text-decoration: none;
   transition: all 0.2s ease;
-  cursor: pointer;
   border: none;
   background: none;
   width: 100%;
@@ -401,8 +400,12 @@ body {
   .logo {
     justify-content: center;
     padding: 4px 0;
+    flex-direction: column;
   }
 
+  .logo-brand {
+    justify-content: center;
+  }
   .nav-item span:not(.material-symbols-outlined) {
     display: none;
   }
@@ -456,21 +459,6 @@ body {
 
   .content>.dashboard {
     padding: 12px;
-  }
-}
-@media (max-width: 768px) {
-  .logo {
-    justify-content: center;
-    padding: 4px 0;
-    flex-direction: column;
-  }
-
-  .logo-brand {
-    justify-content: center;
-  }
-
-  .logo-text {
-    display: none;
   }
 }
 </style>
