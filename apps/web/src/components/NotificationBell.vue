@@ -8,10 +8,13 @@
       class="notification-trigger"
       type="button"
       :aria-expanded="isOpen"
+      aria-controls="notification-panel"
       aria-label="Notificaciones"
       @click="togglePanel"
     >
-      <span class="material-symbols-outlined">notifications</span>
+      <span class="material-symbols-outlined" aria-hidden="true">
+        notifications
+      </span>
       <span
         v-if="store.count > 0"
         class="notification-badge"
@@ -23,12 +26,14 @@
     <Transition name="notification">
       <section
         v-if="isOpen"
+        id="notification-panel"
         class="notification-panel"
         aria-label="Centro de notificaciones"
+        aria-labelledby="notification-title"
       >
         <header class="panel-header">
           <div>
-            <h2>Notificaciones</h2>
+            <h2 id="notification-title">Notificaciones</h2>
             <p>{{ store.count }} notificaciones</p>
           </div>
 
@@ -292,11 +297,7 @@ onUnmounted(() => {
   color: var(--text-primary);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
 }
-.notification-enter-from,
-.notification-leave-to {
-  opacity: 0;
-  transform: translateX(-6px);
-}
+
 .panel-header {
   display: flex;
   align-items: center;
