@@ -28,7 +28,8 @@ export class NotificationsProcessor extends WorkerHost {
         break;
 
       default:
-        throw new Error(`Unknown job type: ${job.name}`);
+        this.logger.warn(`Unknown job type: ${job.name}`);
+        return;
     }
   }
 
