@@ -410,60 +410,57 @@ describe('OutboxDispatcherService', () => {
   });
 
   it('should prevent two independent dispatchers from claiming the same event', async () => {
-  const secondQueue = new Queue(`notifications-concurrency-${randomUUID()}`, {
-    connection: {
-      host: process.env.REDIS_HOST ?? 'localhost',
-      port: Number(process.env.REDIS_PORT) || 6379,
-    },
-  });
-
-  try {
-    await secondQueue.waitUntilReady();
-
-    const secondDispatcher = new OutboxDispatcherService(
-      prisma,
-      secondQueue,
-    );
-
-    const event = await prisma.outboxEvent.create({
-      data: {
-        aggregateType: 'Application',
-        aggregateId: randomUUID(),
-        eventType: 'APPLICATION_STATUS_CHANGED',
-        payload: {
-          applicationId: randomUUID(),
-          company: 'Concurrency Test',
-          role: 'Backend Developer',
-          fromStatus: 'APPLIED',
-          toStatus: 'INTERVIEW',
-        },
+    const secondQueue = new Queue(`notifications-concurrency-${randomUUID()}`, {
+      connection: {
+        host: process.env.REDIS_HOST ?? 'localhost',
+        port: Number(process.env.REDIS_PORT) || 6379,
       },
     });
 
-    eventIds.push(event.id);
+    try {
+      await secondQueue.waitUntilReady();
 
-    const [firstCount, secondCount] = await Promise.all([
-      dispatcher.dispatchPendingEvents(1),
-      secondDispatcher.dispatchPendingEvents(1),
-    ]);
+      const secondDispatcher = new OutboxDispatcherService(prisma, secondQueue);
 
-    const storedEvent = await prisma.outboxEvent.findUniqueOrThrow({
-      where: { id: event.id },
-    });
+      const event = await prisma.outboxEvent.create({
+        data: {
+          aggregateType: 'Application',
+          aggregateId: randomUUID(),
+          eventType: 'APPLICATION_STATUS_CHANGED',
+          payload: {
+            applicationId: randomUUID(),
+            company: 'Concurrency Test',
+            role: 'Backend Developer',
+            fromStatus: 'APPLIED',
+            toStatus: 'INTERVIEW',
+          },
+        },
+      });
 
-    const firstJob = await queue.getJob(`outbox-${event.id}`);
-    const secondJob = await secondQueue.getJob(`outbox-${event.id}`);
+      eventIds.push(event.id);
 
-    expect(firstCount + secondCount).toBe(1);
-    expect(storedEvent.status).toBe(OutboxStatus.PUBLISHED);
-    expect(storedEvent.attempts).toBe(1);
-    expect(firstJob !== null || secondJob !== null).toBe(true);
-    expect(firstJob && secondJob).toBeFalsy();
-  } finally {
-    await secondQueue.obliterate({ force: true });
-    await secondQueue.close();
-  }
-});
+      const [firstCount, secondCount] = await Promise.all([
+        dispatcher.dispatchPendingEvents(1),
+        secondDispatcher.dispatchPendingEvents(1),
+      ]);
+
+      const storedEvent = await prisma.outboxEvent.findUniqueOrThrow({
+        where: { id: event.id },
+      });
+
+      const firstJob = await queue.getJob(`outbox-${event.id}`);
+      const secondJob = await secondQueue.getJob(`outbox-${event.id}`);
+
+      expect(firstCount + secondCount).toBe(1);
+      expect(storedEvent.status).toBe(OutboxStatus.PUBLISHED);
+      expect(storedEvent.attempts).toBe(1);
+      expect(firstJob !== null || secondJob !== null).toBe(true);
+      expect(firstJob && secondJob).toBeFalsy();
+    } finally {
+      await secondQueue.obliterate({ force: true });
+      await secondQueue.close();
+    }
+  });
 
   it('should prevent overlapping scheduled dispatches', async () => {
     const dispatchSpy = jest
