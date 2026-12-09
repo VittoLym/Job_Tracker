@@ -17,6 +17,12 @@ class UnsupportedOutboxEventError extends Error {
     this.name = 'UnsupportedOutboxEventError';
   }
 }
+class InvalidOutboxPayloadError extends Error {
+  constructor(eventId: string) {
+    super(`Invalid status-change payload for outbox event ${eventId}`);
+    this.name = 'InvalidOutboxPayloadError';
+  }
+}
 @Injectable()
 export class OutboxDispatcherService {
   private readonly logger = new Logger(OutboxDispatcherService.name);
@@ -182,9 +188,7 @@ export class OutboxDispatcherService {
       try {
         const jobName = this.getJobName(event.eventType);
         if (!this.isValidStatusChangePayload(event.payload)) {
-          throw new Error(
-            `Invalid status-change payload for outbox event ${event.id}`,
-          );
+          throw new InvalidOutboxPayloadError(event.id);
         }
 
         const jobPayload = {
@@ -231,7 +235,9 @@ export class OutboxDispatcherService {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
 
-        const permanentError = error instanceof UnsupportedOutboxEventError;
+        const permanentError =
+          error instanceof UnsupportedOutboxEventError ||
+          error instanceof InvalidOutboxPayloadError;
         const exhausted = event.attempts >= this.MAX_ATTEMPTS;
         const shouldMoveToDead = permanentError || exhausted;
 

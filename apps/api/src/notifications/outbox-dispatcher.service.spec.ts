@@ -3,6 +3,7 @@ import { Queue } from 'bullmq';
 import { OutboxStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { OutboxDispatcherService } from './outbox-dispatcher.service';
+import { createServer } from 'node:net';
 
 describe('OutboxDispatcherService', () => {
   const prisma = new PrismaService();
@@ -76,7 +77,99 @@ describe('OutboxDispatcherService', () => {
     expect(data.applicationId).toBe(aggregateId);
     expect(data.toStatus).toBe('INTERVIEW');
   });
+  it('should recover and publish an event after Redis becomes available', async () => {
+    // Reservamos un puerto local y lo liberamos para garantizar
+    // que el primer Redis endpoint no tenga un servidor escuchando.
+    const server = createServer();
 
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+
+    const address = server.address();
+
+    if (!address || typeof address === 'string') {
+      throw new Error('Could not determine temporary port');
+    }
+
+    const unavailablePort = address.port;
+
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+
+    const unavailableQueue = new Queue(
+      `notifications-unavailable-${randomUUID()}`,
+      {
+        connection: {
+          host: '127.0.0.1',
+          port: unavailablePort,
+          connectTimeout: 500,
+          maxRetriesPerRequest: 1,
+          retryStrategy: () => null,
+        },
+      },
+    );
+
+    const event = await prisma.outboxEvent.create({
+      data: {
+        aggregateType: 'Application',
+        aggregateId: randomUUID(),
+        eventType: 'APPLICATION_STATUS_CHANGED',
+        payload: {
+          applicationId: randomUUID(),
+          company: 'Redis Recovery Test',
+          role: 'Backend Developer',
+          fromStatus: 'APPLIED',
+          toStatus: 'INTERVIEW',
+        },
+      },
+    });
+
+    eventIds.push(event.id);
+
+    try {
+      const unavailableDispatcher = new OutboxDispatcherService(
+        prisma,
+        unavailableQueue,
+      );
+
+      await unavailableDispatcher.dispatchPendingEvents(1);
+
+      let storedEvent = await prisma.outboxEvent.findUniqueOrThrow({
+        where: { id: event.id },
+      });
+
+      expect(storedEvent.status).toBe(OutboxStatus.PENDING);
+      expect(storedEvent.attempts).toBe(1);
+      expect(storedEvent.lockedAt).toBeNull();
+      expect(storedEvent.lastError).toBeTruthy();
+
+      // Simulamos que transcurrió el backoff.
+      await prisma.outboxEvent.update({
+        where: { id: event.id },
+        data: { availableAt: new Date(Date.now() - 1000) },
+      });
+
+      // El dispatcher habitual utiliza el Redis disponible.
+      const dispatched = await dispatcher.dispatchPendingEvents(1);
+
+      storedEvent = await prisma.outboxEvent.findUniqueOrThrow({
+        where: { id: event.id },
+      });
+
+      expect(dispatched).toBe(1);
+      expect(storedEvent.status).toBe(OutboxStatus.PUBLISHED);
+      expect(storedEvent.attempts).toBe(2);
+      expect(storedEvent.lockedAt).toBeNull();
+
+      const job = await queue.getJob(`outbox-${event.id}`);
+      expect(job).not.toBeNull();
+    } finally {
+      await unavailableQueue.close();
+    }
+  });
   it('should recover an expired event with attempts remaining', async () => {
     const event = await prisma.outboxEvent.create({
       data: {
@@ -306,15 +399,71 @@ describe('OutboxDispatcherService', () => {
         where: { id: event.id },
       });
 
-      expect(addSpy).not.toHaveBeenCalled();
-      expect(updatedEvent.status).toBe(OutboxStatus.PENDING);
+      expect(updatedEvent.status).toBe(OutboxStatus.DEAD);
       expect(updatedEvent.attempts).toBe(1);
       expect(updatedEvent.lastError).toContain('Invalid status-change payload');
+      expect(updatedEvent.lockedAt).toBeNull();
       expect(updatedEvent.lockedAt).toBeNull();
     } finally {
       addSpy.mockRestore();
     }
   });
+
+  it('should prevent two independent dispatchers from claiming the same event', async () => {
+  const secondQueue = new Queue(`notifications-concurrency-${randomUUID()}`, {
+    connection: {
+      host: process.env.REDIS_HOST ?? 'localhost',
+      port: Number(process.env.REDIS_PORT) || 6379,
+    },
+  });
+
+  try {
+    await secondQueue.waitUntilReady();
+
+    const secondDispatcher = new OutboxDispatcherService(
+      prisma,
+      secondQueue,
+    );
+
+    const event = await prisma.outboxEvent.create({
+      data: {
+        aggregateType: 'Application',
+        aggregateId: randomUUID(),
+        eventType: 'APPLICATION_STATUS_CHANGED',
+        payload: {
+          applicationId: randomUUID(),
+          company: 'Concurrency Test',
+          role: 'Backend Developer',
+          fromStatus: 'APPLIED',
+          toStatus: 'INTERVIEW',
+        },
+      },
+    });
+
+    eventIds.push(event.id);
+
+    const [firstCount, secondCount] = await Promise.all([
+      dispatcher.dispatchPendingEvents(1),
+      secondDispatcher.dispatchPendingEvents(1),
+    ]);
+
+    const storedEvent = await prisma.outboxEvent.findUniqueOrThrow({
+      where: { id: event.id },
+    });
+
+    const firstJob = await queue.getJob(`outbox-${event.id}`);
+    const secondJob = await secondQueue.getJob(`outbox-${event.id}`);
+
+    expect(firstCount + secondCount).toBe(1);
+    expect(storedEvent.status).toBe(OutboxStatus.PUBLISHED);
+    expect(storedEvent.attempts).toBe(1);
+    expect(firstJob !== null || secondJob !== null).toBe(true);
+    expect(firstJob && secondJob).toBeFalsy();
+  } finally {
+    await secondQueue.obliterate({ force: true });
+    await secondQueue.close();
+  }
+});
 
   it('should prevent overlapping scheduled dispatches', async () => {
     const dispatchSpy = jest
