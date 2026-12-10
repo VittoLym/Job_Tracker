@@ -22,4 +22,15 @@ export class NotificationsRepository {
       },
     });
   }
+  async markAsRead(ids: string[]) {
+    await this.prisma.notification.updateMany({
+      where: { id: { in: ids }, readAt: null },
+      data: { readAt: new Date() },
+    });
+
+    return this.prisma.notification.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, readAt: true },
+    });
+  }
 }

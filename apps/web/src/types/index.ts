@@ -40,7 +40,6 @@ export interface CreateApplicationDto {
   salary?: number;
   notes?: string;
 }
-
 export interface AppNotification {
   id: string;
   applicationId: string;
@@ -53,6 +52,7 @@ export interface AppNotification {
   };
   sentAt: string | null;
   createdAt: string;
+  readAt: string | null;
   application: {
     id: string;
     company: string;

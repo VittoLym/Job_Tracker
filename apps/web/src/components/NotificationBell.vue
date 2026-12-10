@@ -16,10 +16,10 @@
         notifications
       </span>
       <span
-        v-if="store.count > 0"
+        v-if="store.unreadCount > 0"
         class="notification-badge"
       >
-        {{ store.count > 99 ? '99+' : store.count }}
+        {{ store.unreadCount > 99 ? '99+' : store.unreadCount }}
       </span>
     </button>
 
@@ -34,24 +34,39 @@
         <header class="panel-header">
           <div>
             <h2 id="notification-title">Notificaciones</h2>
-            <p>{{ store.count }} notificaciones</p>
+            <p>
+              {{ store.unreadCount }}
+              {{ store.unreadCount === 1 ? 'notificación sin leer' : 'notificaciones sin leer' }}
+            </p>
           </div>
 
-          <button
-            class="icon-button"
-            type="button"
-            aria-label="Actualizar"
-            title="Actualizar"
-            :disabled="store.loading"
-            @click="store.fetchAll()"
-          >
-            <span
-              class="material-symbols-outlined"
-              :class="{ spinning: store.loading }"
+          <div class="header-actions">
+            <button
+              v-if="store.unreadCount > 0"
+              class="text-button"
+              type="button"
+              :disabled="store.loading"
+              @click="store.markAllAsRead()"
             >
-              refresh
-            </span>
-          </button>
+              Marcar todas
+            </button>
+
+            <button
+              class="icon-button"
+              type="button"
+              aria-label="Actualizar"
+              title="Actualizar"
+              :disabled="store.loading"
+              @click="store.fetchAll()"
+            >
+              <span
+                class="material-symbols-outlined"
+                :class="{ spinning: store.loading }"
+              >
+                refresh
+              </span>
+            </button>
+          </div>
         </header>
 
         <div class="notification-list">
@@ -141,7 +156,7 @@
           v-if="store.notifications.length"
           class="panel-footer"
         >
-          <span>Mostrando {{ store.count }} notificaciones</span>
+          <span>Mostrando {{ store.unreadCount }} notificaciones</span>
         </footer>
       </section>
     </Transition>
@@ -152,7 +167,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useNotificationsStore } from '../stores/notifications.store';
-import type { ApplicationStatus } from '../types';
+import type { ApplicationStatus, AppNotification } from '../types';
 
 const store = useNotificationsStore();
 const router = useRouter();
@@ -165,9 +180,9 @@ function togglePanel() {
 
   if (isOpen.value) {
     void store.fetchAll();
+    void store.markAllAsRead();
   }
 }
-
 function handleOutsideClick(event: MouseEvent) {
   if (
     container.value &&
@@ -220,6 +235,11 @@ function statusClass(status: ApplicationStatus | null): string {
   return status ? status.toLowerCase() : 'new';
 }
 
+function handleNotificationClick(notification: AppNotification) {
+  if (!notification.readAt) {
+    void store.markAsRead(notification.id);
+  }
+}
 onMounted(() => {
   document.addEventListener('click', handleOutsideClick);
   document.addEventListener('keydown', handleEscape);

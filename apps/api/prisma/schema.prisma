@@ -111,6 +111,10 @@ model Notification {
   payload       Json
   sentAt        DateTime?
   createdAt     DateTime  @default(now())
+  readAt        DateTime?
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([readAt])
 }

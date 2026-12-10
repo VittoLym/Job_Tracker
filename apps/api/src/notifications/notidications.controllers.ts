@@ -1,5 +1,6 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Patch, Body } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
+import { MarkReadDto } from '../dto/mark-read.dto';
 
 @Controller('notifications')
 export class NotificationsController {
@@ -8,5 +9,9 @@ export class NotificationsController {
   @Get()
   findAll() {
     return this.service.findAll();
+  }
+  @Patch('read')
+  markAsRead(@Body() dto: MarkReadDto) {
+    return this.service.markAsRead(dto.ids);
   }
 }
