@@ -81,15 +81,24 @@
 
     <!-- Desktop Table View -->
     <div class="table-wrap desktop-only">
-      <div v-if="viewState === 'loading'" class="empty">
+      <div
+        v-if="viewState === 'loading'"
+        class="empty"
+      >
         Loading...
       </div>
 
-      <div v-else-if="viewState === 'error'" class="empty-state">
+      <div
+        v-else-if="viewState === 'error'"
+        class="empty-state"
+      >
         <h3>Something went wrong</h3>
         <p>{{ store.error }}</p>
 
-        <button type="button" @click="retryFetch">
+        <button
+          type="button"
+          @click="retryFetch"
+        >
           Try again
         </button>
       </div>
@@ -237,14 +246,23 @@
 
       <!-- Cards -->
       <div class="cards-container">
-        <div v-if="viewState === 'loading'" class="empty">
-  Loading...
+        <div
+          v-if="viewState === 'loading'"
+          class="empty"
+        >
+          Loading...
         </div>
-        <div v-else-if="viewState === 'error'" class="empty-state">
+        <div
+          v-else-if="viewState === 'error'"
+          class="empty-state"
+        >
           <h3>Something went wrong</h3>
           <p>{{ store.error }}</p>
 
-          <button type="button" @click="retryFetch()">
+          <button
+            type="button"
+            @click="retryFetch()"
+          >
             Try again
           </button>
         </div>

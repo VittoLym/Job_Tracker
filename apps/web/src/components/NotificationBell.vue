@@ -12,7 +12,10 @@
       aria-label="Notificaciones"
       @click="togglePanel"
     >
-      <span class="material-symbols-outlined" aria-hidden="true">
+      <span
+        class="material-symbols-outlined"
+        aria-hidden="true"
+      >
         notifications
       </span>
       <span
@@ -33,7 +36,9 @@
       >
         <header class="panel-header">
           <div>
-            <h2 id="notification-title">Notificaciones</h2>
+            <h2 id="notification-title">
+              Notificaciones
+            </h2>
             <p>
               {{ store.unreadCount }}
               {{ store.unreadCount === 1 ? 'notificación sin leer' : 'notificaciones sin leer' }}
@@ -167,7 +172,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useNotificationsStore } from '../stores/notifications.store';
-import type { ApplicationStatus, AppNotification } from '../types';
+import type { ApplicationStatus } from '../types';
 
 const store = useNotificationsStore();
 const router = useRouter();
@@ -235,11 +240,6 @@ function statusClass(status: ApplicationStatus | null): string {
   return status ? status.toLowerCase() : 'new';
 }
 
-function handleNotificationClick(notification: AppNotification) {
-  if (!notification.readAt) {
-    void store.markAsRead(notification.id);
-  }
-}
 onMounted(() => {
   document.addEventListener('click', handleOutsideClick);
   document.addEventListener('keydown', handleEscape);

@@ -24,7 +24,10 @@
             class="nav-item"
             aria-label="Dashboard"
           >
-            <span class="material-symbols-outlined" aria-hidden="true">
+            <span
+              class="material-symbols-outlined"
+              aria-hidden="true"
+            >
               grid_view
             </span>
             <span>Dashboard</span>
@@ -35,7 +38,10 @@
             class="nav-item"
             aria-label="Applications"
           >
-            <span class="material-symbols-outlined" aria-hidden="true">
+            <span
+              class="material-symbols-outlined"
+              aria-hidden="true"
+            >
               work
             </span>
             <span>Applications</span>
@@ -44,8 +50,14 @@
       </div>
 
       <div class="sidebar-bottom">
-        <div class="nav-item muted" aria-disabled="true">
-          <span class="material-symbols-outlined" aria-hidden="true">
+        <div
+          class="nav-item muted"
+          aria-disabled="true"
+        >
+          <span
+            class="material-symbols-outlined"
+            aria-hidden="true"
+          >
             settings
           </span>
           <span>Settings (próximamente)</span>
@@ -72,7 +84,7 @@
         />
       </RouterView>
     </main>
-    <ToastContainer/> 
+    <ToastContainer /> 
   </div>
 </template>
 

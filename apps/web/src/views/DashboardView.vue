@@ -71,8 +71,7 @@
       </button>
     </section>
 
-    <template v-else>
-    </template>
+    <template v-else />
     <!-- Metrics Grid -->
     <section class="metrics-grid">
       <div 
@@ -329,8 +328,8 @@
     </section>
     <ApplicationModal
       v-model="modalOpen"
-      @save="handleSave"
       :is-submitting="isSaving"
+      @save="handleSave"
     />
   </div>
 </template>

@@ -171,10 +171,16 @@ function pointAriaLabel(point: TrendPoint): string {
 </script>
 
 <template>
-  <section class="trend-card" aria-labelledby="applications-trend-title">
+  <section
+    class="trend-card"
+    aria-labelledby="applications-trend-title"
+  >
     <header class="card-header">
       <div>
-        <h2 id="applications-trend-title" class="card-title">
+        <h2
+          id="applications-trend-title"
+          class="card-title"
+        >
           Applications Over Time
         </h2>
         <p class="card-description">
@@ -182,7 +188,10 @@ function pointAriaLabel(point: TrendPoint): string {
         </p>
       </div>
 
-      <div class="total-summary" aria-live="polite">
+      <div
+        class="total-summary"
+        aria-live="polite"
+      >
         <span class="total-value">{{ numberFormatter.format(totalApplications) }}</span>
         <span class="total-label">applications</span>
       </div>
@@ -209,15 +218,36 @@ function pointAriaLabel(point: TrendPoint): string {
         aria-label="Daily applications over the last 30 days. Focus or hover over a point to see its date and count."
       >
         <defs>
-          <linearGradient id="applications-area-gradient" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stop-color="#3525cd" stop-opacity="0.22" />
-            <stop offset="75%" stop-color="#3525cd" stop-opacity="0.05" />
-            <stop offset="100%" stop-color="#3525cd" stop-opacity="0" />
+          <linearGradient
+            id="applications-area-gradient"
+            x1="0"
+            x2="0"
+            y1="0"
+            y2="1"
+          >
+            <stop
+              offset="0%"
+              stop-color="#3525cd"
+              stop-opacity="0.22"
+            />
+            <stop
+              offset="75%"
+              stop-color="#3525cd"
+              stop-opacity="0.05"
+            />
+            <stop
+              offset="100%"
+              stop-color="#3525cd"
+              stop-opacity="0"
+            />
           </linearGradient>
         </defs>
 
         <g class="y-axis">
-          <template v-for="tick in yAxisTicks" :key="tick.value">
+          <template
+            v-for="tick in yAxisTicks"
+            :key="tick.value"
+          >
             <text
               :x="chart.left - 16"
               :y="tick.y + 4"
@@ -283,7 +313,10 @@ function pointAriaLabel(point: TrendPoint): string {
       </svg>
     </div>
 
-    <p v-if="totalApplications === 0" class="empty-message">
+    <p
+      v-if="totalApplications === 0"
+      class="empty-message"
+    >
       No applications recorded in the last 30 days.
     </p>
   </section>
