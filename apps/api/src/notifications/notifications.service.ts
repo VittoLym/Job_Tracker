@@ -11,8 +11,8 @@ export class NotificationsService {
   async markAsRead(ids: string[]) {
     const notifications = await this.repository.markAsRead(ids);
 
-    const foundIds = new Set(notifications.map(n => n.id));
-    const missing = ids.filter(id => !foundIds.has(id));
+    const foundIds = new Set(notifications.map((n) => n.id));
+    const missing = ids.filter((id) => !foundIds.has(id));
 
     if (missing.length > 0) {
       throw new NotFoundException(
