@@ -62,7 +62,7 @@
               aria-label="Actualizar"
               title="Actualizar"
               :disabled="store.loading"
-              @click="store.fetchAll()"
+              @click="retryFetch()"
             >
               <span
                 class="material-symbols-outlined"
@@ -107,61 +107,62 @@
             <p>No tenés notificaciones todavía.</p>
           </div>
 
-          <article
-            v-for="notification in store.notifications"
-            v-else
-            :key="notification.id"
-            class="notification-item"
-          >
-            <div class="notification-icon">
-              <span class="material-symbols-outlined">
-                swap_horiz
-              </span>
-            </div>
-
-            <div class="notification-content">
-              <div class="notification-title">
-                <strong>{{ notification.payload.company }}</strong>
-                <time :datetime="notification.createdAt">
-                  {{ formatDate(notification.createdAt) }}
-                </time>
-              </div>
-
-              <p class="notification-role">
-                {{ notification.payload.role }}
-              </p>
-
-              <div class="status-change">
-                <span :class="['status', statusClass(notification.payload.fromStatus)]">
-                  {{ formatStatus(notification.payload.fromStatus) }}
-                </span>
-
-                <span class="material-symbols-outlined arrow">
-                  arrow_forward
-                </span>
-
-                <span :class="['status', statusClass(notification.payload.toStatus)]">
-                  {{ formatStatus(notification.payload.toStatus) }}
-                </span>
-              </div>
-
-              <button
-                class="view-application"
-                type="button"
-                @click="goToApplications(notification.applicationId)"
+          <template v-else>
+            <article
+              v-for="notification in store.notifications"
+              :key="notification.id"
+              class="notification-item"
               >
-                Ver postulación
-                <span class="material-symbols-outlined">arrow_outward</span>
-              </button>
-            </div>
-          </article>
+              <div class="notification-icon">
+                <span class="material-symbols-outlined">
+                  swap_horiz
+                </span>
+              </div>
+
+              <div class="notification-content">
+                <div class="notification-title">
+                  <strong>{{ notification.payload.company }}</strong>
+                  <time :datetime="notification.createdAt">
+                    {{ formatDate(notification.createdAt) }}
+                  </time>
+                </div>
+
+                <p class="notification-role">
+                  {{ notification.payload.role }}
+                </p>
+
+                <div class="status-change">
+                  <span :class="['status', statusClass(notification.payload.fromStatus)]">
+                    {{ formatStatus(notification.payload.fromStatus) }}
+                  </span>
+
+                  <span class="material-symbols-outlined arrow">
+                    arrow_forward
+                  </span>
+
+                  <span :class="['status', statusClass(notification.payload.toStatus)]">
+                    {{ formatStatus(notification.payload.toStatus) }}
+                  </span>
+                </div>
+
+                <button
+                  class="view-application"
+                  type="button"
+                  @click="goToApplications(notification.applicationId)"
+                >
+                  Ver postulación
+                  <span class="material-symbols-outlined">arrow_outward</span>
+                </button>
+              </div>
+            </article>
+          </template>
         </div>
 
         <footer
           v-if="store.notifications.length"
           class="panel-footer"
         >
-          <span>Mostrando {{ store.unreadCount }} notificaciones</span>
+          <span>Mostrando {{ store.count }} notificaciones</span>
         </footer>
       </section>
     </Transition>
@@ -180,12 +181,21 @@ const router = useRouter();
 const isOpen = ref(false);
 const container = ref<HTMLElement | null>(null);
 
-function togglePanel() {
+async function togglePanel() {
   isOpen.value = !isOpen.value;
 
   if (isOpen.value) {
     void store.fetchAll();
-    void store.markAllAsRead();
+    if (!store.error) {
+      await store.markAllAsRead();
+    }
+  }
+}
+async function retryFetch() {
+  if(isOpen.value == false) return;
+  void store.fetchAll()
+  if(store.error){
+    await store.markAllAsRead()
   }
 }
 function handleOutsideClick(event: MouseEvent) {

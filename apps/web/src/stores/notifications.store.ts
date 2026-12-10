@@ -1,4 +1,3 @@
-// stores/notifications.store.ts
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { notificationsApi } from '../api/notifications';
@@ -28,21 +27,23 @@ export const useNotificationsStore = defineStore('notifications', () => {
 
   async function markAsRead(ids: string | string[]) {
     const idList = (Array.isArray(ids) ? ids : [ids]).filter(id => {
-      const n = notifications.value.find(x => x.id === id);
-      return n && !n.readAt;
+      const notification = notifications.value.find(n => n.id === id);
+      return notification && !notification.readAt;
     });
 
-    if (idList.length === 0) return;
+    if (!idList.length) return;
 
     loading.value = true;
     error.value = null;
 
     try {
       const updated = await notificationsApi.markAsRead(idList);
-      const updatedMap = new Map(updated.map(u => [u.id, u.readAt]));
+      const updatedMap = new Map(updated.map(n => [n.id, n.readAt]));
 
-      notifications.value = notifications.value.map(n =>
-        updatedMap.has(n.id) ? { ...n, readAt: updatedMap.get(n.id)! } : n,
+      notifications.value = notifications.value.map(notification =>
+        updatedMap.has(notification.id)
+          ? { ...notification, readAt: updatedMap.get(notification.id)! }
+          : notification,
       );
     } catch {
       error.value = 'Error al marcar las notificaciones como leídas';
