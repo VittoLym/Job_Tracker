@@ -137,10 +137,30 @@ export class GmailService {
   }
 
   async commitHistoryId(historyId: string): Promise<void> {
-    const current = await this.redis.get('gmail:lastHistoryId');
-    if (current && BigInt(historyId) <= BigInt(current)) return; // el cursor nunca retrocede
-    await this.redis.set('gmail:lastHistoryId', historyId);
-    this.logger.log(`HistoryId confirmado: ${historyId}`);
+    const script = `
+      local current = redis.call('GET', KEYS[1])
+      local incoming = ARGV[1]
+
+      if not current
+        or #incoming > #current
+        or (#incoming == #current and incoming > current) then
+        redis.call('SET', KEYS[1], incoming)
+        return 1
+      end
+
+      return 0
+    `;
+
+    const updated = await this.redis.eval(
+      script,
+      1,
+      'gmail:lastHistoryId',
+      historyId,
+    );
+
+    if (updated === 1) {
+      this.logger.log(`HistoryId confirmado: ${historyId}`);
+    }
   }
 
   private isNotFound(err: unknown): boolean {
