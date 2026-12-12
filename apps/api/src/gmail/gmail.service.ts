@@ -108,32 +108,20 @@ export class GmailService {
       } while (pageToken);
     } catch (err) {
       if (this.isNotFound(err)) {
-        // Gmail ya no conserva ese historial: se retoma desde la notificación actual.
         this.logger.warn(
-          `El historyId ${lastHistoryId} expiró, se reinicia desde ${newHistoryId}`,
+          `El historyId ${lastHistoryId} expiró. Se inicia una sincronización completa de INBOX.`,
         );
-        return { messages: [], historyId: newHistoryId };
+
+        return this.getInboxMessages(newHistoryId);
       }
-      throw err;
     }
 
-    const ids = [...messageIds];
-    const results = await Promise.allSettled(
-      ids.map(async (id) => ({ id, ...(await this.getMessage(id)) })),
-    );
+    const messages = await this.getMessagesByIds([...messageIds]);
 
-    const messages: GmailMessage[] = [];
-    results.forEach((result, i) => {
-      if (result.status === 'fulfilled') {
-        messages.push(result.value);
-      } else if (this.isNotFound(result.reason)) {
-        this.logger.warn(`El mensaje ${ids[i]} ya no existe, se omite`);
-      } else {
-        throw result.reason; // error transitorio: que Pub/Sub reintente
-      }
-    });
-
-    return { messages, historyId: newHistoryId };
+    return { 
+      messages, 
+      historyId: newHistoryId,
+    };
   }
 
   async commitHistoryId(historyId: string): Promise<void> {
@@ -244,4 +232,66 @@ export class GmailService {
 
     return '';
   }
+
+  private async getInboxMessages(
+    historyId: string,
+  ): Promise<GmailSyncBatch> {
+    const auth = this.getOAuthClient();
+    const gmail = google.gmail({ version: 'v1', auth });
+
+    const messageIds = new Set<string>();
+    let pageToken: string | undefined;
+
+    do {
+      const response = await gmail.users.messages.list({
+        userId: 'me',
+        labelIds: ['INBOX'],
+        maxResults: 500,
+        pageToken,
+      });
+
+      for (const message of response.data.messages ?? []) {
+        if (message.id) {
+          messageIds.add(message.id);
+        }
+      }
+
+      pageToken = response.data.nextPageToken ?? undefined;
+    } while (pageToken);
+
+    this.logger.log(
+      `Sincronización completa: ${messageIds.size} mensajes encontrados en INBOX`,
+    );
+
+    const messages = await this.getMessagesByIds([...messageIds]);
+
+    return {
+      messages,
+      historyId,
+    };
+  }
+
+  private async getMessagesByIds(ids: string[]): Promise<GmailMessage[]> {
+    const results = await Promise.allSettled(
+      ids.map(async (id) => ({
+        id,
+        ...(await this.getMessage(id)),
+      })),
+    );
+
+    const messages: GmailMessage[] = [];
+
+    results.forEach((result, i) => {
+      if (result.status === 'fulfilled') {
+        messages.push(result.value);
+      } else if (this.isNotFound(result.reason)) {
+        this.logger.warn(`El mensaje ${ids[i]} ya no existe, se omite`);
+      } else {
+        throw result.reason;
+      }
+    });
+
+    return messages;
+  }
+
 }
