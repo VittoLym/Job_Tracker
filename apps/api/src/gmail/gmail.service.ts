@@ -114,6 +114,8 @@ export class GmailService {
 
         return this.getInboxMessages(newHistoryId);
       }
+
+      throw err;
     }
 
     const messages = await this.getMessagesByIds([...messageIds]);
