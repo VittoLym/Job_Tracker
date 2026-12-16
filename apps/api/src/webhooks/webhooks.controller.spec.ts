@@ -240,8 +240,20 @@ describe('WebhooksController', () => {
         .mockResolvedValueOnce({ duplicate: false, result: 'CREATED_APPLICATION', reason: null })
         .mockRejectedValueOnce(new Error('Database unavailable'));
 
+      const body = {
+        message: {
+          data: Buffer.from(
+            JSON.stringify({
+              emailAddress: 'test@gmail.com',
+              historyId: '300',
+            }),
+          ).toString('base64'),
+        },
+      };
+
+      const token = process.env.WEBHOOK_TOKEN;
       await expect(
-        controller.handleGmailPush(validBody, validToken),
+        controller.handleGmailPush(body, token),
       ).rejects.toThrow('Database unavailable');
 
       expect(
