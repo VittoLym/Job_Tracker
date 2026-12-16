@@ -1,4 +1,3 @@
-
 import { UnauthorizedException, Logger } from '@nestjs/common';
 import { WebhooksController } from './webhooks.controller';
 import { GmailService } from '../gmail/gmail.service';
@@ -125,10 +124,7 @@ describe('WebhooksController', () => {
 
     it('continues processing when a message is a duplicate', async () => {
       gmailService.getNewMessages.mockResolvedValue({
-        messages: [
-          createEmail('message-1'),
-          createEmail('message-2'),
-        ],
+        messages: [createEmail('message-1'), createEmail('message-2')],
         historyId: '300',
       });
 
@@ -236,8 +232,16 @@ describe('WebhooksController', () => {
       gmailService.getNewMessages.mockResolvedValue(batch);
 
       applicationsService.processGmailMessage
-        .mockResolvedValueOnce({ duplicate: false, result: 'CREATED_APPLICATION', reason: null })
-        .mockResolvedValueOnce({ duplicate: false, result: 'CREATED_APPLICATION', reason: null })
+        .mockResolvedValueOnce({
+          duplicate: false,
+          result: 'CREATED_APPLICATION',
+          reason: null,
+        })
+        .mockResolvedValueOnce({
+          duplicate: false,
+          result: 'CREATED_APPLICATION',
+          reason: null,
+        })
         .mockRejectedValueOnce(new Error('Database unavailable'));
 
       const body = {
@@ -252,13 +256,11 @@ describe('WebhooksController', () => {
       };
 
       const token = process.env.WEBHOOK_TOKEN;
-      await expect(
-        controller.handleGmailPush(body, token),
-      ).rejects.toThrow('Database unavailable');
+      await expect(controller.handleGmailPush(body, token)).rejects.toThrow(
+        'Database unavailable',
+      );
 
-      expect(
-        applicationsService.processGmailMessage,
-      ).toHaveBeenCalledTimes(3);
+      expect(applicationsService.processGmailMessage).toHaveBeenCalledTimes(3);
 
       expect(gmailService.commitHistoryId).not.toHaveBeenCalled();
     });
