@@ -205,5 +205,50 @@ describe('WebhooksController', () => {
       expect(applicationsService.processGmailMessage).not.toHaveBeenCalled();
       expect(gmailService.commitHistoryId).not.toHaveBeenCalled();
     });
+    it('does not commit the cursor when a later message fails', async () => {
+      const batch = {
+        historyId: '300',
+        messages: [
+          {
+            id: 'message-1',
+            from: 'company@example.com',
+            subject: 'Application 1',
+            snippet: 'First application',
+            body: 'First body',
+          },
+          {
+            id: 'message-2',
+            from: 'company@example.com',
+            subject: 'Application 2',
+            snippet: 'Second application',
+            body: 'Second body',
+          },
+          {
+            id: 'message-3',
+            from: 'company@example.com',
+            subject: 'Application 3',
+            snippet: 'Third application',
+            body: 'Third body',
+          },
+        ],
+      };
+
+      gmailService.getNewMessages.mockResolvedValue(batch);
+
+      applicationsService.processGmailMessage
+        .mockResolvedValueOnce({ duplicate: false, result: 'CREATED_APPLICATION', reason: null })
+        .mockResolvedValueOnce({ duplicate: false, result: 'CREATED_APPLICATION', reason: null })
+        .mockRejectedValueOnce(new Error('Database unavailable'));
+
+      await expect(
+        controller.handleGmailPush(validBody, validToken),
+      ).rejects.toThrow('Database unavailable');
+
+      expect(
+        applicationsService.processGmailMessage,
+      ).toHaveBeenCalledTimes(3);
+
+      expect(gmailService.commitHistoryId).not.toHaveBeenCalled();
+    });
   });
 });

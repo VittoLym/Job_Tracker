@@ -300,5 +300,66 @@ describe('GmailService', () => {
         expect(mockMessagesGet).not.toHaveBeenCalled();
     });
     });
+    it('returns the latest historyId provided by Gmail', async () => {
+      mockHistoryList.mockResolvedValue({
+        data: {
+          historyId: '250',
+          history: [
+            {
+              messagesAdded: [
+                { message: { id: 'message-1' } },
+              ],
+            },
+          ],
+        },
+      });
+
+      mockMessagesGet.mockResolvedValue(
+        createGmailMessage('message-1'),
+      );
+
+      const result = await service.getNewMessages('150');
+
+      expect(result.historyId).toBe('250');
+      expect(result.messages).toHaveLength(1);
+    });
+    it('uses the latest historyId after processing all history pages', async () => {
+      mockHistoryList
+        .mockResolvedValueOnce({
+          data: {
+            historyId: '200',
+            nextPageToken: 'next-page',
+            history: [
+              {
+                messagesAdded: [
+                  { message: { id: 'message-1' } },
+                ],
+              },
+            ],
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            historyId: '250',
+            history: [
+              {
+                messagesAdded: [
+                  { message: { id: 'message-2' } },
+                ],
+              },
+            ],
+          },
+        });
+
+      mockMessagesGet
+        .mockResolvedValueOnce(createGmailMessage('message-1'))
+        .mockResolvedValueOnce(createGmailMessage('message-2'));
+
+      const result = await service.getNewMessages('150');
+
+      expect(mockHistoryList).toHaveBeenCalledTimes(2);
+      expect(result.historyId).toBe('250');
+      expect(result.messages).toHaveLength(2);
+    });
 
 });

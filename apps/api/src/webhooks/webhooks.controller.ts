@@ -74,7 +74,11 @@ export class WebhooksController {
           historyId: batch.historyId,
           ...parsed,
         });
-        if (result == undefined) throw new Error();
+        if (result === undefined || result === null) {
+          throw new Error(
+            `No se obtuvo resultado al procesar el mensaje ${email.id}`,
+          );
+        }
         if (result.duplicate) {
           this.logger.debug(`Mensaje ${email.id} ya procesado`);
           continue;
