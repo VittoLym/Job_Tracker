@@ -97,7 +97,7 @@ export class GmailService {
         const response = await gmail.users.history.list({
           userId: 'me',
           startHistoryId: lastHistoryId,
-          historyTypes: ['messageAdded'],
+          historyTypes: ['messageAdded', 'labelAdded'],
           labelId: 'INBOX',
           pageToken,
         });
@@ -112,6 +112,15 @@ export class GmailService {
               messageIds.add(added.message.id);
             }
           }
+
+          for (const labeled of history.labelsAdded ?? []) {
+            if (
+              labeled.message?.id &&
+              labeled.labelIds?.includes('INBOX')
+            ) {
+              messageIds.add(labeled.message.id);
+            }
+          }
         }
 
         pageToken = response.data.nextPageToken ?? undefined;
@@ -122,7 +131,7 @@ export class GmailService {
           `El historyId ${lastHistoryId} expiró. Se inicia una sincronización completa de INBOX.`,
         );
 
-        return this.getInboxMessages(newHistoryId);
+        return this.getInboxMessages();
       }
 
       throw err;
@@ -245,17 +254,63 @@ export class GmailService {
     return '';
   }
 
-  private async getInboxMessages(historyId: string): Promise<GmailSyncBatch> {
+  private async getInboxMessages(): Promise<GmailSyncBatch> {
     const auth = this.getOAuthClient();
     const gmail = google.gmail({ version: 'v1', auth });
 
-    const messageIds = new Set<string>();
-    let pageToken: string | undefined;
+    // Obtenemos un cursor de respaldo para el caso de una bandeja
+    // sin mensajes recientes.
+    const profile = await gmail.users.getProfile({
+      userId: 'me',
+    });
 
-    do {
+    const fallbackHistoryId = profile.data.historyId?.toString();
+
+    if (!fallbackHistoryId) {
+      throw new Error('No se pudo obtener el historyId del buzón');
+    }
+
+    const messageIds = new Set<string>();
+
+    // Primera página: necesitamos identificar el mensaje más reciente.
+    const firstPage = await gmail.users.messages.list({
+      userId: 'me',
+      labelIds: ['INBOX'],
+      q: 'newer_than:2m',
+      maxResults: 500,
+    });
+
+    const firstMessageId = firstPage.data.messages?.[0]?.id;
+
+    let startHistoryId = fallbackHistoryId;
+
+    if (firstMessageId) {
+      const metadata = await this.getMessageMetadata(firstMessageId);
+
+      if (!metadata.historyId) {
+        throw new Error(
+          `El mensaje ${firstMessageId} no tiene un historyId válido`,
+        );
+      }
+
+      startHistoryId = metadata.historyId;
+    }
+
+    // Procesamos la primera página.
+    for (const message of firstPage.data.messages ?? []) {
+      if (message.id) {
+        messageIds.add(message.id);
+      }
+    }
+
+    // Recorremos las páginas restantes.
+    let pageToken = firstPage.data.nextPageToken ?? undefined;
+
+    while (pageToken) {
       const response = await gmail.users.messages.list({
         userId: 'me',
         labelIds: ['INBOX'],
+        q: 'newer_than:2m',
         maxResults: 500,
         pageToken,
       });
@@ -267,7 +322,50 @@ export class GmailService {
       }
 
       pageToken = response.data.nextPageToken ?? undefined;
-    } while (pageToken);
+    }
+
+    // Recuperamos los cambios ocurridos durante el full sync.
+    let historyPageToken: string | undefined;
+    let latestHistoryId: string | undefined;
+
+    do {
+      const response = await gmail.users.history.list({
+        userId: 'me',
+        startHistoryId,
+        historyTypes: ['messageAdded', 'labelAdded'],
+        labelId: 'INBOX',
+        pageToken: historyPageToken,
+      });
+
+      if (response.data.historyId) {
+        latestHistoryId = response.data.historyId;
+      }
+
+      for (const history of response.data.history ?? []) {
+        for (const added of history.messagesAdded ?? []) {
+          if (added.message?.id) {
+            messageIds.add(added.message.id);
+          }
+        }
+
+        for (const labeled of history.labelsAdded ?? []) {
+          if (
+            labeled.message?.id &&
+            labeled.labelIds?.includes('INBOX')
+          ) {
+            messageIds.add(labeled.message.id);
+          }
+        }
+      }
+
+      historyPageToken = response.data.nextPageToken ?? undefined;
+    } while (historyPageToken);
+
+    if (!latestHistoryId) {
+      throw new Error(
+        'No se pudo obtener el historyId final de la sincronización',
+      );
+    }
 
     this.logger.log(
       `Sincronización completa: ${messageIds.size} mensajes encontrados en INBOX`,
@@ -277,32 +375,108 @@ export class GmailService {
 
     return {
       messages,
-      historyId,
+      historyId: latestHistoryId,
     };
   }
 
+  private getMessageCutoff(): number {
+    const cutoff = new Date();
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - 2);
+
+    return cutoff.getTime();
+  }
+  private async getMessageMetadata(
+    messageId: string,
+  ): Promise<{
+    internalDate: number;
+    labelIds: string[];
+    historyId: string | null;
+  }> {
+    const auth = this.getOAuthClient();
+    const gmail = google.gmail({ version: 'v1', auth });
+
+    const response = await gmail.users.messages.get({
+      userId: 'me',
+      id: messageId,
+      format: 'metadata',
+    });
+
+    const internalDate = Number(response.data.internalDate);
+
+    if (!Number.isFinite(internalDate)) {
+      throw new Error(
+        `El mensaje ${messageId} no tiene un internalDate válido`,
+      );
+    }
+
+    return {
+      internalDate,
+      labelIds: response.data.labelIds ?? [],
+      historyId: response.data.historyId ?? null,
+    };
+  }
   private async getMessagesByIds(ids: string[]): Promise<GmailMessage[]> {
     const messages: GmailMessage[] = [];
     const concurrency = 10;
+    const cutoff = this.getMessageCutoff();
 
     for (let i = 0; i < ids.length; i += concurrency) {
       const batch = ids.slice(i, i + concurrency);
 
-      const results = await Promise.allSettled(
+      // Primero recuperamos solamente los metadatos.
+      const metadataResults = await Promise.allSettled(
         batch.map(async (id) => ({
+          id,
+          metadata: await this.getMessageMetadata(id),
+        })),
+      );
+
+      const eligibleIds: string[] = [];
+
+      metadataResults.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          if (this.isNotFound(result.reason)) {
+            this.logger.warn(
+              `El mensaje ${batch[index]} ya no existe, se omite`,
+            );
+            return;
+          }
+
+          throw result.reason;
+        }
+
+        const { id, metadata } = result.value;
+
+        const isRecent = metadata.internalDate >= cutoff;
+        const isInInbox = metadata.labelIds.includes('INBOX');
+
+        if (isRecent && isInInbox) {
+          eligibleIds.push(id);
+        }
+      });
+
+      // Descargamos el contenido completo solamente de los elegibles.
+      const messageResults = await Promise.allSettled(
+        eligibleIds.map(async (id) => ({
           id,
           ...(await this.getMessage(id)),
         })),
       );
 
-      results.forEach((result, index) => {
+      messageResults.forEach((result, index) => {
         if (result.status === 'fulfilled') {
           messages.push(result.value);
-        } else if (this.isNotFound(result.reason)) {
-          this.logger.warn(`El mensaje ${batch[index]} ya no existe, se omite`);
-        } else {
-          throw result.reason;
+          return;
         }
+
+        if (this.isNotFound(result.reason)) {
+          this.logger.warn(
+            `El mensaje ${eligibleIds[index]} ya no existe, se omite`,
+          );
+          return;
+        }
+
+        throw result.reason;
       });
     }
 
