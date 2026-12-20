@@ -4,6 +4,7 @@ import { GmailService } from './gmail.service';
 const mockHistoryList = jest.fn();
 const mockMessagesList = jest.fn();
 const mockMessagesGet = jest.fn();
+const mockGetProfile = jest.fn();
 
 jest.mock('googleapis', () => ({
   google: {
@@ -16,6 +17,7 @@ jest.mock('googleapis', () => ({
       users: {
         history: {
           list: mockHistoryList,
+          getProfiles: mockGetProfile
         },
         messages: {
           list: mockMessagesList,
@@ -56,6 +58,12 @@ describe('GmailService', () => {
     mockHistoryList.mockReset();
     mockMessagesList.mockReset();
     mockMessagesGet.mockReset();
+    mockGetProfile.mockResolvedValue({
+      data: {
+        historyId: '300',
+      },
+    });
+    
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
