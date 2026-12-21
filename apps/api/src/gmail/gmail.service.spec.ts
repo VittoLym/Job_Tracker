@@ -64,7 +64,7 @@ describe('GmailService', () => {
       },
     });
     mockMessagesGet.mockImplementation(
-      async ({ id, format }: { id: string; format: string }) => {
+      ({ id, format }: { id: string; format: string }) => {
         if (format === 'metadata') {
           return createGmailMetadata(id);
         }
@@ -106,7 +106,7 @@ describe('GmailService', () => {
       },
     },
   });
-  const createGmailMetadata = (id: string) => ({
+  const createGmailMetadata = () => ({
     data: {
       internalDate: Date.now().toString(),
       labelIds: ['INBOX'],
@@ -177,15 +177,15 @@ describe('GmailService', () => {
   describe('getNewMessages', () => {
     it('performs a full INBOX sync when Gmail history has expired', async () => {
       mockHistoryList
-      .mockRejectedValueOnce({
-        response: { status: 404 },
-      })
-      .mockResolvedValue({
-        data: {
-          historyId: '300',
-          history: [],
-        },
-      });
+        .mockRejectedValueOnce({
+          response: { status: 404 },
+        })
+        .mockResolvedValue({
+          data: {
+            historyId: '300',
+            history: [],
+          },
+        });
       mockMessagesList.mockResolvedValue({
         data: {
           messages: [{ id: 'message-1' }],
@@ -212,15 +212,15 @@ describe('GmailService', () => {
 
     it('fetches all pages during full INBOX synchronization', async () => {
       mockHistoryList
-      .mockRejectedValueOnce({
-        response: { status: 404 },
-      })
-      .mockResolvedValue({
-        data: {
-          historyId: '300',
-          history: [],
-        },
-      });
+        .mockRejectedValueOnce({
+          response: { status: 404 },
+        })
+        .mockResolvedValue({
+          data: {
+            historyId: '300',
+            history: [],
+          },
+        });
 
       mockMessagesList
         .mockResolvedValueOnce({
@@ -260,15 +260,15 @@ describe('GmailService', () => {
 
     it('skips messages that no longer exist during full sync', async () => {
       mockHistoryList
-      .mockRejectedValueOnce({
-        response: { status: 404 },
-      })
-      .mockResolvedValue({
-        data: {
-          historyId: '300',
-          history: [],
-        },
-      });
+        .mockRejectedValueOnce({
+          response: { status: 404 },
+        })
+        .mockResolvedValue({
+          data: {
+            historyId: '300',
+            history: [],
+          },
+        });
 
       mockMessagesList.mockResolvedValue({
         data: {
@@ -277,15 +277,15 @@ describe('GmailService', () => {
       });
 
       mockHistoryList
-      .mockRejectedValueOnce({
-        response: { status: 404 },
-      })
-      .mockResolvedValue({
-        data: {
-          historyId: '300',
-          history: [],
-        },
-      });
+        .mockRejectedValueOnce({
+          response: { status: 404 },
+        })
+        .mockResolvedValue({
+          data: {
+            historyId: '300',
+            history: [],
+          },
+        });
 
       const result = await service.getNewMessages('300');
 
@@ -297,15 +297,15 @@ describe('GmailService', () => {
       const transientError = new Error('Gmail API unavailable');
 
       mockHistoryList
-      .mockRejectedValueOnce({
-        response: { status: 404 },
-      })
-      .mockResolvedValue({
-        data: {
-          historyId: '300',
-          history: [],
-        },
-      });
+        .mockRejectedValueOnce({
+          response: { status: 404 },
+        })
+        .mockResolvedValue({
+          data: {
+            historyId: '300',
+            history: [],
+          },
+        });
 
       mockMessagesGet.mockRejectedValue(transientError);
 
@@ -318,15 +318,15 @@ describe('GmailService', () => {
       const paginationError = new Error('Pagination failed');
 
       mockHistoryList
-      .mockRejectedValueOnce({
-        response: { status: 404 },
-      })
-      .mockResolvedValue({
-        data: {
-          historyId: '300',
-          history: [],
-        },
-      });
+        .mockRejectedValueOnce({
+          response: { status: 404 },
+        })
+        .mockResolvedValue({
+          data: {
+            historyId: '300',
+            history: [],
+          },
+        });
 
       mockMessagesList
         .mockResolvedValueOnce({

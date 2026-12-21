@@ -114,10 +114,7 @@ export class GmailService {
           }
 
           for (const labeled of history.labelsAdded ?? []) {
-            if (
-              labeled.message?.id &&
-              labeled.labelIds?.includes('INBOX')
-            ) {
+            if (labeled.message?.id && labeled.labelIds?.includes('INBOX')) {
               messageIds.add(labeled.message.id);
             }
           }
@@ -349,10 +346,7 @@ export class GmailService {
         }
 
         for (const labeled of history.labelsAdded ?? []) {
-          if (
-            labeled.message?.id &&
-            labeled.labelIds?.includes('INBOX')
-          ) {
+          if (labeled.message?.id && labeled.labelIds?.includes('INBOX')) {
             messageIds.add(labeled.message.id);
           }
         }
@@ -385,9 +379,7 @@ export class GmailService {
 
     return cutoff.getTime();
   }
-  private async getMessageMetadata(
-    messageId: string,
-  ): Promise<{
+  private async getMessageMetadata(messageId: string): Promise<{
     internalDate: number;
     labelIds: string[];
     historyId: string | null;
