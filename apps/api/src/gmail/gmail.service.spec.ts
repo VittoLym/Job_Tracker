@@ -15,9 +15,9 @@ jest.mock('googleapis', () => ({
     },
     gmail: jest.fn(() => ({
       users: {
+        getProfile: mockGetProfile,
         history: {
           list: mockHistoryList,
-          getProfiles: mockGetProfile
         },
         messages: {
           list: mockMessagesList,
@@ -63,7 +63,15 @@ describe('GmailService', () => {
         historyId: '300',
       },
     });
-    
+    mockMessagesGet.mockImplementation(
+      async ({ id, format }: { id: string; format: string }) => {
+        if (format === 'metadata') {
+          return createGmailMetadata(id);
+        }
+
+        return createGmailMessage(id);
+      },
+    );
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
@@ -96,6 +104,13 @@ describe('GmailService', () => {
           data: Buffer.from('Your application was received').toString('base64'),
         },
       },
+    },
+  });
+  const createGmailMetadata = (id: string) => ({
+    data: {
+      internalDate: Date.now().toString(),
+      labelIds: ['INBOX'],
+      historyId: '200',
     },
   });
   afterEach(() => {
@@ -161,10 +176,16 @@ describe('GmailService', () => {
 
   describe('getNewMessages', () => {
     it('performs a full INBOX sync when Gmail history has expired', async () => {
-      mockHistoryList.mockRejectedValue({
+      mockHistoryList
+      .mockRejectedValueOnce({
         response: { status: 404 },
+      })
+      .mockResolvedValue({
+        data: {
+          historyId: '300',
+          history: [],
+        },
       });
-
       mockMessagesList.mockResolvedValue({
         data: {
           messages: [{ id: 'message-1' }],
@@ -190,8 +211,15 @@ describe('GmailService', () => {
     });
 
     it('fetches all pages during full INBOX synchronization', async () => {
-      mockHistoryList.mockRejectedValue({
+      mockHistoryList
+      .mockRejectedValueOnce({
         response: { status: 404 },
+      })
+      .mockResolvedValue({
+        data: {
+          historyId: '300',
+          history: [],
+        },
       });
 
       mockMessagesList
@@ -209,6 +237,8 @@ describe('GmailService', () => {
 
       mockMessagesGet
         .mockResolvedValueOnce(createGmailMessage('message-1'))
+        .mockResolvedValueOnce(createGmailMessage('message-1'))
+        .mockResolvedValueOnce(createGmailMessage('message-2'))
         .mockResolvedValueOnce(createGmailMessage('message-2'));
 
       const result = await service.getNewMessages('300');
@@ -229,8 +259,15 @@ describe('GmailService', () => {
     });
 
     it('skips messages that no longer exist during full sync', async () => {
-      mockHistoryList.mockRejectedValue({
+      mockHistoryList
+      .mockRejectedValueOnce({
         response: { status: 404 },
+      })
+      .mockResolvedValue({
+        data: {
+          historyId: '300',
+          history: [],
+        },
       });
 
       mockMessagesList.mockResolvedValue({
@@ -239,11 +276,16 @@ describe('GmailService', () => {
         },
       });
 
-      mockMessagesGet
-        .mockRejectedValueOnce({
-          response: { status: 404 },
-        })
-        .mockResolvedValueOnce(createGmailMessage('message-2'));
+      mockHistoryList
+      .mockRejectedValueOnce({
+        response: { status: 404 },
+      })
+      .mockResolvedValue({
+        data: {
+          historyId: '300',
+          history: [],
+        },
+      });
 
       const result = await service.getNewMessages('300');
 
@@ -254,13 +296,14 @@ describe('GmailService', () => {
     it('propagates transient errors while fetching messages', async () => {
       const transientError = new Error('Gmail API unavailable');
 
-      mockHistoryList.mockRejectedValue({
+      mockHistoryList
+      .mockRejectedValueOnce({
         response: { status: 404 },
-      });
-
-      mockMessagesList.mockResolvedValue({
+      })
+      .mockResolvedValue({
         data: {
-          messages: [{ id: 'message-1' }],
+          historyId: '300',
+          history: [],
         },
       });
 
@@ -274,8 +317,15 @@ describe('GmailService', () => {
     it('propagates errors when an INBOX pagination request fails', async () => {
       const paginationError = new Error('Pagination failed');
 
-      mockHistoryList.mockRejectedValue({
+      mockHistoryList
+      .mockRejectedValueOnce({
         response: { status: 404 },
+      })
+      .mockResolvedValue({
+        data: {
+          historyId: '300',
+          history: [],
+        },
       });
 
       mockMessagesList
