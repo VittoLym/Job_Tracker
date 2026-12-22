@@ -11,28 +11,40 @@ interface ParsedEmail {
 
 @Injectable()
 export class EmailParserService {
+  private isApplicationConfirmation(
+  subject: string,
+  snippet: string,
+): boolean {
+  const text = `${subject} ${snippet}`;
+
+  const confirmationPatterns = [
+      /se ha enviado tu solicitud a\b/i,
+      /your application was sent to\b/i,
+      /thanks for applying to\b/i,
+      /thank you for applying to\b/i,
+      /thank you for your application to\b/i,
+      /hemos recibido tu solicitud (?:para|a)\b/i,
+      /hemos recibido tu postulación (?:para|a)\b/i,
+      /gracias por postularte a\b/i,
+    ];
+
+    return confirmationPatterns.some((pattern) => pattern.test(text));
+  }
   parse(
     from: string,
     subject: string,
     snippet: string,
     body: string,
   ): ParsedEmail {
-    const fromLower = from.toLowerCase();
     const subjectLower = subject.toLowerCase();
     const snippetLower = snippet.toLowerCase();
     const full = `${subjectLower} ${snippetLower}`;
 
-    // NUEVA POSTULACIÓN — LinkedIn confirma solicitud enviada
-    if (
-      fromLower.includes('linkedin') &&
-      (subjectLower.includes('se ha enviado tu solicitud') ||
-        subjectLower.includes('your application was sent') ||
-        subjectLower.includes('solicitud a') ||
-        subjectLower.includes('application to') ||
-        subjectLower.includes('peripecia'))
-    ) {
+    // NEW APPLICATION — explicit application confirmation
+    if (this.isApplicationConfirmation(subject, snippet)) {
       const company = this.extractCompanyFromSubject(subject);
       const role = this.extractRoleFromSnippet(body);
+
       return {
         detectedStatus: 'APPLIED',
         companyHint: company,
@@ -40,7 +52,7 @@ export class EmailParserService {
         shouldCreate: true,
         urlJob: this.extractJobUrl(body),
       };
-    }
+}
 
     // OFFER
     if (
@@ -126,13 +138,24 @@ export class EmailParserService {
   }
 
   private extractCompanyFromSubject(subject: string): string | null {
-    // "Se ha enviado tu solicitud a PedidosYa"
-    const esMatch = subject.match(/solicitud a\s+(.+?)$/i);
-    if (esMatch?.[1]) return esMatch[1].trim();
+    const patterns = [
+      /se ha enviado tu solicitud a\s+(.+?)$/i,
+      /your application was sent to\s+(.+?)$/i,
+      /thanks for applying to\s+(.+?)$/i,
+      /thank you for applying to\s+(.+?)$/i,
+      /thank you for your application to\s+(.+?)$/i,
+      /hemos recibido tu solicitud (?:para|a)\s+(.+?)$/i,
+      /hemos recibido tu postulación (?:para|a)\s+(.+?)$/i,
+      /gracias por postularte a\s+(.+?)$/i,
+    ];
 
-    // "Your application was sent to Stripe"
-    const enMatch = subject.match(/sent to\s+(.+?)$/i);
-    if (enMatch?.[1]) return enMatch[1].trim();
+    for (const pattern of patterns) {
+      const match = subject.match(pattern);
+
+      if (match?.[1]) {
+        return match[1].trim().replace(/[.!?]+$/, '');
+      }
+    }
 
     return null;
   }

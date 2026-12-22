@@ -385,4 +385,54 @@ describe('EmailParserService', () => {
       expect(result.detectedStatus).toBeNull();
     });
   });
+  describe('application confirmations from other platforms and ATS', () => {
+    it('detects a Workable application confirmation', () => {
+      const result = parser.parse(
+        'Workable <noreply@candidates.workablemail.com>',
+        'Thanks for applying to DaCodes',
+        'We have received your application',
+        '',
+      );
+
+      expect(result.detectedStatus).toBe('APPLIED');
+      expect(result.companyHint).toBe('DaCodes');
+      expect(result.shouldCreate).toBe(true);
+    });
+
+    it('detects a Lever application confirmation', () => {
+      const result = parser.parse(
+        'Bluelight Consulting <no-reply@hire.lever.co>',
+        'Thank you for your application to Bluelight Consulting',
+        'Thank you for your interest',
+        '',
+      );
+
+      expect(result.detectedStatus).toBe('APPLIED');
+      expect(result.companyHint).toBe('Bluelight Consulting');
+      expect(result.shouldCreate).toBe(true);
+    });
+
+    it('does not create an application from a Get on Board job recommendation', () => {
+      const result = parser.parse(
+        'Get on Board <no-reply@getonbrd.com>',
+        'Un nuevo empleo te encontró',
+        'Tenemos empleos que podrían interesarte',
+        '',
+      );
+
+      expect(result).toEqual(NO_MATCH);
+    });
+
+    it('does not create an application from a weekly job recommendation', () => {
+      const result = parser.parse(
+        'Computrabajo <empleos@computrabajo.com>',
+        'Tu próximo empleo está a solo un clic de distancia',
+        'Te recomendamos nuevas ofertas laborales',
+        '',
+      );
+
+      expect(result).toEqual(NO_MATCH);
+    });
+  });
 });
+
