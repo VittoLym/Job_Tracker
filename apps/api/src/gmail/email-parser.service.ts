@@ -12,12 +12,13 @@ interface ParsedEmail {
 @Injectable()
 export class EmailParserService {
   private isApplicationConfirmation(
-  subject: string,
-  snippet: string,
-): boolean {
-  const text = `${subject} ${snippet}`;
+    subject: string,
+    snippet: string,
+    body = '',
+  ): boolean {
+    const text = `${subject} ${snippet} ${body.slice(0, 2000)}`;
 
-  const confirmationPatterns = [
+    const confirmationPatterns = [
       /se ha enviado tu solicitud a\b/i,
       /your application was sent to\b/i,
       /thanks for applying to\b/i,
@@ -26,8 +27,26 @@ export class EmailParserService {
       /hemos recibido tu solicitud (?:para|a)\b/i,
       /hemos recibido tu postulación (?:para|a)\b/i,
       /gracias por postularte a\b/i,
+      /your application has been submitted/i,
+      /^application to .+ successfully submitted$/i,
+      /tu postulación (?:ha sido|fue) enviada/i,
+      /postulación enviada con éxito/i,
     ];
 
+    const subjectIndicatesApplication =
+      /^(thanks for applying|thank you for applying)[.!]?$/i.test(
+        subject.trim(),
+      ) ||
+      /^application to .+ successfully submitted$/i.test(subject.trim());
+
+    const snippetConfirmsReceipt =
+      /we have received your application/i.test(snippet) ||
+      /your application has been submitted/i.test(snippet) ||
+      /te postulaste con éxito/i.test(snippet);
+
+    if (subjectIndicatesApplication && snippetConfirmsReceipt) {
+      return true;
+    }
     return confirmationPatterns.some((pattern) => pattern.test(text));
   }
   parse(
@@ -41,9 +60,9 @@ export class EmailParserService {
     const full = `${subjectLower} ${snippetLower}`;
 
     // NEW APPLICATION — explicit application confirmation
-    if (this.isApplicationConfirmation(subject, snippet)) {
+    if (this.isApplicationConfirmation(subject, snippet, body)) {
       const company = this.extractCompanyFromSubject(subject);
-      const role = this.extractRoleFromSnippet(body);
+      const role = this.extractRoleFromBody(body);
 
       return {
         detectedStatus: 'APPLIED',
@@ -52,8 +71,7 @@ export class EmailParserService {
         shouldCreate: true,
         urlJob: this.extractJobUrl(body),
       };
-}
-
+    }
     // OFFER
     if (
       full.includes('nos complace ofrecerte') ||
@@ -77,11 +95,9 @@ export class EmailParserService {
       full.includes('no hemos seleccionado') ||
       full.includes('we will not be moving forward') ||
       full.includes('not selected') ||
-      full.includes('rejected') ||
-      full.includes('unfortunately') ||
-      full.includes('lamentamos') ||
-      full.includes('we regret')
-    ) {
+      full.includes('lamentamos informarte') ||
+      full.includes('we regret to inform you')
+    ) {  
       return {
         detectedStatus: 'REJECTED',
         companyHint: this.extractCompany(from, subject),
@@ -93,8 +109,10 @@ export class EmailParserService {
 
     // INTERVIEW
     if (
-      full.includes('entrevista') ||
-      full.includes('interview') ||
+      full.includes('invitación a entrevista') ||
+      full.includes('invitacion a entrevista') ||
+      full.includes('interview invitation') ||
+      full.includes('invitation to interview') ||
       full.includes('nos gustaría conocerte') ||
       full.includes('agendar una llamada') ||
       full.includes('schedule a call') ||
@@ -115,9 +133,11 @@ export class EmailParserService {
     if (
       full.includes('assessment') ||
       full.includes('prueba técnica') ||
+      full.includes('prueba tecnica') ||
       full.includes('technical test') ||
-      full.includes('challenge') ||
-      full.includes('desafío')
+      full.includes('technical assessment') ||
+      full.includes('desafío técnico') ||
+      full.includes('desafio tecnico')
     ) {
       return {
         detectedStatus: 'ASSESSMENT',
@@ -147,6 +167,7 @@ export class EmailParserService {
       /hemos recibido tu solicitud (?:para|a)\s+(.+?)$/i,
       /hemos recibido tu postulación (?:para|a)\s+(.+?)$/i,
       /gracias por postularte a\s+(.+?)$/i,
+      /^application to (.+?) successfully submitted$/i,
     ];
 
     for (const pattern of patterns) {
@@ -161,45 +182,95 @@ export class EmailParserService {
   }
 
   private extractCompany(from: string, subject: string): string | null {
-    const linkedinPatterns = [
+    const subjectPatterns = [
       /en\s+(.+?)\s+(fue|ha|está)/i,
       /at\s+(.+?)\s+(has|is|was)/i,
       /from\s+(.+?)[\s,]/i,
     ];
 
-    for (const pattern of linkedinPatterns) {
+    for (const pattern of subjectPatterns) {
       const match = subject.match(pattern);
-      if (match?.[1]) return match[1].trim();
+
+      if (match?.[1]) {
+        return match[1].trim();
+      }
     }
 
     const fromName = from.match(/^([^<@]+)/)?.[1]?.trim();
+
+    if (!fromName) return null;
+
+    const departmentSuffixes = [
+      ' talent acquisition',
+      ' talent',
+      ' recruiting',
+      ' recruitment',
+      ' human resources',
+      ' hr',
+      ' careers',
+      ' hiring',
+      ' people team',
+    ];
+
+    const normalizedName = fromName.replace(
+      new RegExp(`(${departmentSuffixes.join('|')})$`, 'i'),
+      '',
+    ).trim();
+
+    const genericNames = [
+      'noreply',
+      'no-reply',
+      'notifications',
+      'jobs',
+      'careers',
+    ];
+
     if (
-      fromName &&
-      !['noreply', 'jobs', 'no-reply', 'notifications'].some((w) =>
-        fromName.toLowerCase().includes(w),
+      genericNames.some(
+        (name) => normalizedName.toLowerCase() === name,
       )
     ) {
-      return fromName;
-    }
-
-    return null;
-  }
-
-  private extractRoleFromSnippet(body: string): string | null {
-    const lines = body
-      .split(/\r?\n/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-
-    const sentIndex = lines.findIndex((l) =>
-      l.includes('Se ha enviado tu solicitud a'),
-    );
-
-    if (sentIndex === -1) {
       return null;
     }
 
-    return lines[sentIndex + 1] || null;
+    return normalizedName || null;
+  }
+
+  private extractRoleFromBody(body: string): string | null {
+    const lines = body
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const confirmationPatterns = [
+      /^(se ha enviado tu solicitud a|your application was sent to)\b/i,
+      /^your application has been submitted[!.]?$/i,
+    ];
+
+    const confirmationIndex = lines.findIndex((line) =>
+      confirmationPatterns.some((pattern) => pattern.test(line)),
+    );
+
+    if (confirmationIndex !== -1) {
+      const next = lines[confirmationIndex + 1];
+      if (next && !/^(if there's a match|si hay una coincidencia)/i.test(next)) {
+        return next;
+      }
+    }
+
+    // Wellfound: "Senior Backend Engineer, Security Automation Intuition Machines · ..."
+    const wellfoundRole = body.match(
+      /(?:email introduction\.\s*)([^\n·]+?)(?:\s*·|\n|$)/i,
+    );
+    if (wellfoundRole?.[1]) return wellfoundRole[1].trim();
+
+    // Fallback genérico
+    const genericRole = body.match(
+      /(?:for|para) (?:the )?([^\n]+?) (?:position|role|puesto)/i,
+    );
+    if (genericRole?.[1]) return genericRole[1].trim();
+
+    return null;
   }
 
   private extractJobUrl(body: string): string | null {
@@ -209,4 +280,5 @@ export class EmailParserService {
 
     return match?.[0] ?? null;
   }
+
 }

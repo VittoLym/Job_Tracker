@@ -126,7 +126,7 @@ describe('EmailParserService', () => {
     });
 
     // Feature gap: only the Spanish marker line is understood
-    it.failing(
+    it(
       'extracts the role from an English LinkedIn confirmation',
       () => {
         const result = parser.parse(
@@ -140,9 +140,17 @@ describe('EmailParserService', () => {
       },
     );
 
-    it.todo(
-      'does not treat LinkedIn status updates that contain "solicitud a" as new applications',
-    );
+    it('does not treat LinkedIn status updates as new applications', () => {
+      const result = parser.parse(
+        'LinkedIn <jobs-noreply@linkedin.com>',
+        'Actualización sobre tu solicitud a Globant',
+        'Tu solicitud a Globant ha sido actualizada.',
+        'Tu candidatura continúa en revisión.',
+      );
+
+      expect(result.detectedStatus).not.toBe('APPLIED');
+      expect(result.shouldCreate).toBe(false);
+    });
   });
 
   // ------------------------------------------------------ status detection
@@ -335,7 +343,7 @@ describe('EmailParserService', () => {
       ['Stripe Recruiting <jobs@stripe.com>', 'Stripe'],
       ['Acme HR <hr@acme.com>', 'Acme'],
     ].forEach(([from, company]) => {
-      it.failing(`strips the department from the sender name "${from}"`, () => {
+      it(`strips the department from the sender name "${from}"`, () => {
         const result = parser.parse(
           from,
           'Invitación a entrevista',
@@ -352,7 +360,7 @@ describe('EmailParserService', () => {
   // Every email in the inbox goes through the parser, so keywords that are
   // too broad update real applications from unrelated emails.
   describe('known false positives', () => {
-    it.failing('ignores a newsletter that only mentions interviews', () => {
+    it('ignores a newsletter that only mentions interviews', () => {
       const result = parser.parse(
         'Medium Daily Digest <noreply@medium.com>',
         '5 interview questions every backend dev should know',
@@ -363,7 +371,7 @@ describe('EmailParserService', () => {
       expect(result.detectedStatus).toBeNull();
     });
 
-    it.failing('ignores a coding challenge advertisement', () => {
+    it('ignores a coding challenge advertisement', () => {
       const result = parser.parse(
         'Dev Weekly <hello@devweekly.com>',
         'Join the 30 day coding challenge',
@@ -374,7 +382,7 @@ describe('EmailParserService', () => {
       expect(result.detectedStatus).toBeNull();
     });
 
-    it.failing('ignores a rejected pull request notification', () => {
+    it('ignores a rejected pull request notification', () => {
       const result = parser.parse(
         'GitHub <notifications@github.com>',
         'Your pull request was rejected',
@@ -432,6 +440,58 @@ describe('EmailParserService', () => {
       );
 
       expect(result).toEqual(NO_MATCH);
+    });
+    it('does not create an application when the confirmation has no company', () => {
+      const result = parser.parse(
+        'Recruiting <jobs@example.com>',
+        'Thanks for applying',
+        'We have received your application',
+        '',
+      );
+
+      expect(result.detectedStatus).toBe('APPLIED');
+      expect(result.companyHint).toBeNull();
+      expect(result.shouldCreate).toBe(true);
+    });
+
+    it('does not create an application from an email mentioning a previous application', () => {
+      const result = parser.parse(
+        'Huzzle <support@huzzle.app>',
+        'You already have a Huzzle profile, Alexander',
+        'You previously applied to one of our opportunities',
+        '',
+      );
+
+      expect(result).toEqual(NO_MATCH);
+    });
+
+    it('extracts the company without trailing punctuation', () => {
+      const result = parser.parse(
+        'Workable <noreply@candidates.workablemail.com>',
+        'Thanks for applying to Acme Inc.',
+        'We have received your application',
+        '',
+      );
+
+      expect(result.companyHint).toBe('Acme Inc');
+    });
+    it('detects a Wellfound application confirmation', () => {
+      const result = parser.parse(
+        'Wellfound <team@hi.wellfound.com>',
+        'Application to Intuition Machines successfully submitted',
+        'Your application has been submitted!',
+        `Your application has been submitted!
+    Senior Backend Engineer, Security Automation
+    Intuition Machines · Wrocław · Buenos Aires · Remote
+    You applied today`,
+      );
+
+      expect(result.detectedStatus).toBe('APPLIED');
+      expect(result.companyHint).toBe('Intuition Machines');
+      expect(result.role).toBe(
+        'Senior Backend Engineer, Security Automation',
+      );
+      expect(result.shouldCreate).toBe(true);
     });
   });
 });
