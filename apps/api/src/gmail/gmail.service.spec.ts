@@ -1,4 +1,3 @@
-
 import { Logger } from '@nestjs/common';
 import { GmailService } from './gmail.service';
 
@@ -84,12 +83,7 @@ describe('GmailService', () => {
 
     // Simula la ejecución atómica del script Lua.
     redis.eval.mockImplementation(
-      (
-        _script: string,
-        _numKeys: number,
-        _key: string,
-        incoming: string,
-      ) => {
+      (_script: string, _numKeys: number, _key: string, incoming: string) => {
         if (
           !storedHistoryId ||
           incoming.length > storedHistoryId.length ||
@@ -114,9 +108,7 @@ describe('GmailService', () => {
           { name: 'Subject', value: 'Application received' },
         ],
         body: {
-          data: Buffer.from('Your application was received').toString(
-            'base64',
-          ),
+          data: Buffer.from('Your application was received').toString('base64'),
         },
       },
     },
@@ -292,9 +284,11 @@ describe('GmailService', () => {
       mockMessagesGet.mockImplementation(
         ({ id, format }: { id: string; format: string }) => {
           if (id === 'message-1' && format === 'metadata') {
-            return Promise.reject({
-              response: { status: 404 },
-            });
+            return Promise.reject(
+              Object.assign(new Error('Message not found'), {
+                response: { status: 404 },
+              }),
+            );
           }
 
           if (format === 'metadata') {
@@ -331,15 +325,13 @@ describe('GmailService', () => {
         },
       });
 
-      mockMessagesGet.mockImplementation(
-        ({ id, format }: { id: string; format: string }) => {
-          if (format === 'metadata') {
-            return Promise.resolve(createGmailMetadata());
-          }
+      mockMessagesGet.mockImplementation(({ format }: { format: string }) => {
+        if (format === 'metadata') {
+          return Promise.resolve(createGmailMetadata());
+        }
 
-          return Promise.reject(transientError);
-        },
-      );
+        return Promise.reject(transientError);
+      });
 
       await expect(service.getNewMessages('300')).rejects.toThrow(
         'Gmail API unavailable',
