@@ -126,19 +126,16 @@ describe('EmailParserService', () => {
     });
 
     // Feature gap: only the Spanish marker line is understood
-    it(
-      'extracts the role from an English LinkedIn confirmation',
-      () => {
-        const result = parser.parse(
-          FROM,
-          'Your application was sent to Stripe',
-          '',
-          'Your application was sent to Stripe\nBackend Engineer\nStripe',
-        );
+    it('extracts the role from an English LinkedIn confirmation', () => {
+      const result = parser.parse(
+        FROM,
+        'Your application was sent to Stripe',
+        '',
+        'Your application was sent to Stripe\nBackend Engineer\nStripe',
+      );
 
-        expect(result.role).toBe('Backend Engineer');
-      },
-    );
+      expect(result.role).toBe('Backend Engineer');
+    });
 
     it('does not treat LinkedIn status updates as new applications', () => {
       const result = parser.parse(
@@ -488,11 +485,8 @@ describe('EmailParserService', () => {
 
       expect(result.detectedStatus).toBe('APPLIED');
       expect(result.companyHint).toBe('Intuition Machines');
-      expect(result.role).toBe(
-        'Senior Backend Engineer, Security Automation',
-      );
+      expect(result.role).toBe('Senior Backend Engineer, Security Automation');
       expect(result.shouldCreate).toBe(true);
     });
   });
 });
-

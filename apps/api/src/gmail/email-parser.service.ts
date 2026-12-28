@@ -36,8 +36,7 @@ export class EmailParserService {
     const subjectIndicatesApplication =
       /^(thanks for applying|thank you for applying)[.!]?$/i.test(
         subject.trim(),
-      ) ||
-      /^application to .+ successfully submitted$/i.test(subject.trim());
+      ) || /^application to .+ successfully submitted$/i.test(subject.trim());
 
     const snippetConfirmsReceipt =
       /we have received your application/i.test(snippet) ||
@@ -97,7 +96,7 @@ export class EmailParserService {
       full.includes('not selected') ||
       full.includes('lamentamos informarte') ||
       full.includes('we regret to inform you')
-    ) {  
+    ) {
       return {
         detectedStatus: 'REJECTED',
         companyHint: this.extractCompany(from, subject),
@@ -212,10 +211,9 @@ export class EmailParserService {
       ' people team',
     ];
 
-    const normalizedName = fromName.replace(
-      new RegExp(`(${departmentSuffixes.join('|')})$`, 'i'),
-      '',
-    ).trim();
+    const normalizedName = fromName
+      .replace(new RegExp(`(${departmentSuffixes.join('|')})$`, 'i'), '')
+      .trim();
 
     const genericNames = [
       'noreply',
@@ -225,11 +223,7 @@ export class EmailParserService {
       'careers',
     ];
 
-    if (
-      genericNames.some(
-        (name) => normalizedName.toLowerCase() === name,
-      )
-    ) {
+    if (genericNames.some((name) => normalizedName.toLowerCase() === name)) {
       return null;
     }
 
@@ -253,7 +247,10 @@ export class EmailParserService {
 
     if (confirmationIndex !== -1) {
       const next = lines[confirmationIndex + 1];
-      if (next && !/^(if there's a match|si hay una coincidencia)/i.test(next)) {
+      if (
+        next &&
+        !/^(if there's a match|si hay una coincidencia)/i.test(next)
+      ) {
         return next;
       }
     }
@@ -280,5 +277,4 @@ export class EmailParserService {
 
     return match?.[0] ?? null;
   }
-
 }
