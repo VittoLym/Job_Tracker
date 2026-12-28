@@ -1,3 +1,4 @@
+
 import { Logger } from '@nestjs/common';
 import { GmailService } from './gmail.service';
 
@@ -27,12 +28,14 @@ jest.mock('googleapis', () => ({
     })),
   },
 }));
+
 jest.mock('ioredis', () => ({
   Redis: jest.fn().mockImplementation(() => ({
     get: jest.fn(),
     eval: jest.fn(),
   })),
 }));
+
 describe('GmailService', () => {
   let service: GmailService;
   let redis: {
@@ -58,26 +61,35 @@ describe('GmailService', () => {
     mockHistoryList.mockReset();
     mockMessagesList.mockReset();
     mockMessagesGet.mockReset();
+
     mockGetProfile.mockResolvedValue({
       data: {
         historyId: '300',
       },
     });
+
+    // Devuelve metadatos o contenido según el formato solicitado.
     mockMessagesGet.mockImplementation(
       ({ id, format }: { id: string; format: string }) => {
         if (format === 'metadata') {
-          return createGmailMetadata(id);
+          return Promise.resolve(createGmailMetadata());
         }
 
-        return createGmailMessage(id);
+        return Promise.resolve(createGmailMessage(id));
       },
     );
+
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
     // Simula la ejecución atómica del script Lua.
     redis.eval.mockImplementation(
-      (_script: string, _numKeys: number, key: string, incoming: string) => {
+      (
+        _script: string,
+        _numKeys: number,
+        _key: string,
+        incoming: string,
+      ) => {
         if (
           !storedHistoryId ||
           incoming.length > storedHistoryId.length ||
@@ -92,6 +104,7 @@ describe('GmailService', () => {
       },
     );
   });
+
   const createGmailMessage = (id: string) => ({
     data: {
       snippet: `Snippet ${id}`,
@@ -101,11 +114,14 @@ describe('GmailService', () => {
           { name: 'Subject', value: 'Application received' },
         ],
         body: {
-          data: Buffer.from('Your application was received').toString('base64'),
+          data: Buffer.from('Your application was received').toString(
+            'base64',
+          ),
         },
       },
     },
   });
+
   const createGmailMetadata = () => ({
     data: {
       internalDate: Date.now().toString(),
@@ -113,6 +129,7 @@ describe('GmailService', () => {
       historyId: '200',
     },
   });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -186,22 +203,23 @@ describe('GmailService', () => {
             history: [],
           },
         });
+
       mockMessagesList.mockResolvedValue({
         data: {
           messages: [{ id: 'message-1' }],
         },
       });
 
-      mockMessagesGet.mockResolvedValue(createGmailMessage('message-1'));
-
       const result = await service.getNewMessages('300');
 
       expect(mockHistoryList).toHaveBeenCalled();
+
       expect(mockMessagesList).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'me',
           labelIds: ['INBOX'],
           maxResults: 500,
+          q: 'newer_than:2m',
         }),
       );
 
@@ -235,12 +253,6 @@ describe('GmailService', () => {
           },
         });
 
-      mockMessagesGet
-        .mockResolvedValueOnce(createGmailMessage('message-1'))
-        .mockResolvedValueOnce(createGmailMessage('message-1'))
-        .mockResolvedValueOnce(createGmailMessage('message-2'))
-        .mockResolvedValueOnce(createGmailMessage('message-2'));
-
       const result = await service.getNewMessages('300');
 
       expect(mockMessagesList).toHaveBeenCalledTimes(2);
@@ -253,6 +265,7 @@ describe('GmailService', () => {
       );
 
       expect(result.messages).toHaveLength(2);
+
       expect(result.messages.map((message) => message.id)).toEqual(
         expect.arrayContaining(['message-1', 'message-2']),
       );
@@ -276,16 +289,21 @@ describe('GmailService', () => {
         },
       });
 
-      mockHistoryList
-        .mockRejectedValueOnce({
-          response: { status: 404 },
-        })
-        .mockResolvedValue({
-          data: {
-            historyId: '300',
-            history: [],
-          },
-        });
+      mockMessagesGet.mockImplementation(
+        ({ id, format }: { id: string; format: string }) => {
+          if (id === 'message-1' && format === 'metadata') {
+            return Promise.reject({
+              response: { status: 404 },
+            });
+          }
+
+          if (format === 'metadata') {
+            return Promise.resolve(createGmailMetadata());
+          }
+
+          return Promise.resolve(createGmailMessage(id));
+        },
+      );
 
       const result = await service.getNewMessages('300');
 
@@ -307,7 +325,21 @@ describe('GmailService', () => {
           },
         });
 
-      mockMessagesGet.mockRejectedValue(transientError);
+      mockMessagesList.mockResolvedValue({
+        data: {
+          messages: [{ id: 'message-1' }],
+        },
+      });
+
+      mockMessagesGet.mockImplementation(
+        ({ id, format }: { id: string; format: string }) => {
+          if (format === 'metadata') {
+            return Promise.resolve(createGmailMetadata());
+          }
+
+          return Promise.reject(transientError);
+        },
+      );
 
       await expect(service.getNewMessages('300')).rejects.toThrow(
         'Gmail API unavailable',
@@ -317,16 +349,9 @@ describe('GmailService', () => {
     it('propagates errors when an INBOX pagination request fails', async () => {
       const paginationError = new Error('Pagination failed');
 
-      mockHistoryList
-        .mockRejectedValueOnce({
-          response: { status: 404 },
-        })
-        .mockResolvedValue({
-          data: {
-            historyId: '300',
-            history: [],
-          },
-        });
+      mockHistoryList.mockRejectedValueOnce({
+        response: { status: 404 },
+      });
 
       mockMessagesList
         .mockResolvedValueOnce({
@@ -341,9 +366,21 @@ describe('GmailService', () => {
         'Pagination failed',
       );
 
-      expect(mockMessagesGet).not.toHaveBeenCalled();
+      expect(mockMessagesGet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'message-1',
+          format: 'metadata',
+        }),
+      );
+
+      expect(mockMessagesGet).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          format: 'full',
+        }),
+      );
     });
   });
+
   it('returns the latest historyId provided by Gmail', async () => {
     mockHistoryList.mockResolvedValue({
       data: {
@@ -356,13 +393,12 @@ describe('GmailService', () => {
       },
     });
 
-    mockMessagesGet.mockResolvedValue(createGmailMessage('message-1'));
-
     const result = await service.getNewMessages('150');
 
     expect(result.historyId).toBe('250');
     expect(result.messages).toHaveLength(1);
   });
+
   it('uses the latest historyId after processing all history pages', async () => {
     mockHistoryList
       .mockResolvedValueOnce({
@@ -386,10 +422,6 @@ describe('GmailService', () => {
           ],
         },
       });
-
-    mockMessagesGet
-      .mockResolvedValueOnce(createGmailMessage('message-1'))
-      .mockResolvedValueOnce(createGmailMessage('message-2'));
 
     const result = await service.getNewMessages('150');
 

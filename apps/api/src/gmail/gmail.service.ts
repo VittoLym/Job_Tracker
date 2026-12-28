@@ -282,17 +282,26 @@ export class GmailService {
     let startHistoryId = fallbackHistoryId;
 
     if (firstMessageId) {
-      const metadata = await this.getMessageMetadata(firstMessageId);
+      try {
+        const metadata = await this.getMessageMetadata(firstMessageId);
 
-      if (!metadata.historyId) {
-        throw new Error(
-          `El mensaje ${firstMessageId} no tiene un historyId válido`,
+        if (!metadata.historyId) {
+          throw new Error(
+            `El mensaje ${firstMessageId} no tiene un historyId válido`,
+          );
+        }
+
+        startHistoryId = metadata.historyId;
+      } catch (error) {
+        if (!this.isNotFound(error)) {
+          throw error;
+        }
+
+        this.logger.warn(
+          `El mensaje más reciente ${firstMessageId} ya no existe. Se utiliza el historyId del perfil.`,
         );
       }
-
-      startHistoryId = metadata.historyId;
     }
-
     // Procesamos la primera página.
     for (const message of firstPage.data.messages ?? []) {
       if (message.id) {
