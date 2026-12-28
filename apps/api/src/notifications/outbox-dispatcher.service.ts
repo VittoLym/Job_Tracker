@@ -35,7 +35,7 @@ export class OutboxDispatcherService {
     private readonly queue: Queue,
   ) {}
   private isApplicationStatus(value: unknown): value is ApplicationStatus {
-    return Object.values(ApplicationStatus).includes(value);
+    return Object.values(ApplicationStatus).some((status) => status === value);
   }
 
   private isValidStatusChangePayload(
