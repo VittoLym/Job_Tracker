@@ -34,9 +34,7 @@ export class NotificationsProcessor extends WorkerHost {
   }
 
   private isApplicationStatus(value: unknown): value is ApplicationStatus {
-    return Object.values(ApplicationStatus).some(
-      (status) => status === value,
-    );
+    return Object.values(ApplicationStatus).some((status) => status === value);
   }
 
   private isValidPayload(value: unknown): value is StatusChangeJobPayload {
